@@ -7,6 +7,8 @@
 //! Data lives in the same `board.db` schema Lumo already uses (`~/.lumo/board.db`, or `BOARD_DB`),
 //! so the port is a drop-in: no migration, the phone keeps working.
 
+pub mod agents;
+pub mod code;
 pub mod dirs;
 pub mod locks;
 pub mod mentions;
@@ -14,6 +16,7 @@ pub mod schema;
 pub mod server;
 pub mod session;
 pub mod store;
+pub mod tasks;
 pub mod tools;
 pub mod turn;
 
