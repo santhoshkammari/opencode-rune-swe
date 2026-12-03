@@ -12,6 +12,7 @@ pub mod automations;
 pub mod code;
 pub mod dash;
 pub mod dirs;
+pub mod fuel;
 pub mod git;
 pub mod locks;
 pub mod media;

@@ -169,7 +169,7 @@ pub fn counts() -> Response {
         "automations": 0,
         "prs": 0,
         "changes": 0,
-        "fuel": 0,
+        "fuel": crate::fuel::window(24).tokens,
     }))
 }
 
