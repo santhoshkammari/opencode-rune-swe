@@ -143,9 +143,10 @@ pub fn catalog() -> Response {
     Response::ok(json!({ "agents": agents, "models": models }))
 }
 
-/// Settings › Follow-up behaviour: `steer` (default) or `queue`, kept in `board.db`.
+/// Settings › Follow-up behaviour: `steer` (default) or `queue`, kept in `board.db` under the
+/// same key the turn engine reads (`turn::FOLLOW_UP_KEY`).
 pub fn follow_up() -> opencode_kit::model::Delivery {
-    follow_up_of(crate::store::setting("follow-up").as_deref())
+    crate::turn::follow_up()
 }
 
 pub fn follow_up_of(value: Option<&str>) -> opencode_kit::model::Delivery {
@@ -161,6 +162,6 @@ pub fn get_follow_up() -> Response {
 
 pub fn set_follow_up(req: &Request) -> Result<Response, Response> {
     let d = follow_up_of(Some(req.required("followUp")?.as_str()));
-    crate::store::set_setting("follow-up", d.as_str()).map_err(|e| Response::error(500, e))?;
+    crate::turn::set_follow_up(d).map_err(|e| Response::error(500, e))?;
     Ok(get_follow_up())
 }
