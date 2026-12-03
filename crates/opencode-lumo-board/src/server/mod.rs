@@ -71,6 +71,7 @@ fn route(req: &Request) -> Result<Response, Response> {
         ("GET", ["api", "open"]) => crate::media::open(req)?,
         ("POST", ["api", "uploads"]) => crate::media::upload(req)?,
         ("GET", ["api", "repos"]) => crate::code::repos(),
+        ("GET", ["api", "repos", "discover"]) => crate::code::discover(req),
         ("POST", ["api", "repos"]) => crate::code::add_repo(req)?,
         ("POST", ["api", "repos", "remove"]) => crate::code::remove_repo(req)?,
         ("GET", ["api", "worktrees"]) => crate::code::worktrees(req)?,

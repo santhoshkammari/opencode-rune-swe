@@ -32,6 +32,50 @@ fn repos_json() -> Vec<Value> {
         .collect()
 }
 
+/// Git repos under the home folder (a few levels deep) that are not listed yet, matching `q`.
+pub fn discover(req: &Request) -> Response {
+    let q = req.param("q").unwrap_or_default().trim().to_lowercase();
+    let known = repo_paths();
+    let home = std::path::Path::new(&std::env::var("HOME").unwrap_or_default()).to_path_buf();
+    let mut found = Vec::new();
+    walk_repos(&home, 0, &mut found);
+    let list: Vec<Value> = found
+        .into_iter()
+        .filter(|p| !known.contains(&p.display().to_string()))
+        .filter(|p| q.is_empty() || p.to_string_lossy().to_lowercase().contains(&q))
+        .take(100)
+        .map(|p| {
+            let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| p.display().to_string());
+            json!({ "path": p.display().to_string(), "name": name })
+        })
+        .collect();
+    Response::ok(json!(list))
+}
+
+fn walk_repos(dir: &std::path::Path, depth: usize, out: &mut Vec<std::path::PathBuf>) {
+    if depth > 4 || out.len() >= 2000 {
+        return;
+    }
+    if dir.join(".git").is_dir() {
+        out.push(dir.to_path_buf());
+        return;
+    }
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    let mut dirs: Vec<std::path::PathBuf> = entries
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .filter(|e| {
+            let n = e.file_name().to_string_lossy().into_owned();
+            !n.starts_with('.') && !matches!(n.as_str(), "node_modules" | "target" | "snap" | "venv" | "site-packages" | "__pycache__" | "build" | "dist")
+        })
+        .map(|e| e.path())
+        .collect();
+    dirs.sort();
+    for d in dirs {
+        walk_repos(&d, depth + 1, out);
+    }
+}
+
 /// `GET /api/repos`.
 pub fn repos() -> Response {
     Response::ok(json!(repos_json()))
