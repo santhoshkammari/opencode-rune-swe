@@ -33,7 +33,15 @@ pub(crate) fn channels(s: &crate::App, p: &Pal) -> El {
         .unwrap_or_else(|| (t!("rune.lumo.channels.title").to_string(), 0));
 
     let mut list = col().key("lumo-channels-list").w(LIST_W).h_full().min_h(0.0).gap(1.0).pr(12.0);
-    list = list.child(text(t!("rune.lumo.channels.title")).font(UI_MED).color(p.text));
+    list = list.child(
+        row()
+            .w_full()
+            .center_y()
+            .gap(6.0)
+            .child(text(t!("rune.lumo.channels.title")).font(UI_MED).color(p.text))
+            .child(rune::spacer())
+            .child(agents_link(p)),
+    );
     for (id, cname, cunread, dm) in &snap.channels_list {
         list = list.child(channel_row(p, *id, cname, *cunread, *dm, *id == current));
     }
@@ -88,4 +96,25 @@ fn channel_row(p: &Pal, id: i64, name: &str, unread: i64, dm: bool, active: bool
         } else {
             text("").font(META).color(p.faint)
         })
+}
+
+/// The way into the Agents page from the channel list's header (`docs/lumo/PLAN.md` §1.2):
+/// the sidebar has no free slot for another page, so Channels carries the link.
+fn agents_link(p: &Pal) -> El {
+    row()
+        .key("lumo-channels-agents")
+        .role("button")
+        .label(t!("rune.lumo.agents.title"))
+        .h(22.0)
+        .px(8.0)
+        .center_y()
+        .radius(6.0)
+        .hover(p.hover)
+        .press(p.pressed)
+        .on_press_tx(|s: &mut crate::App, tx: &mut Tx| {
+            s.close_settings();
+            *s.route = crate::Route::Agents;
+            tx.instant();
+        })
+        .child(text(t!("rune.lumo.agents.title")).font(META).color(p.faint))
 }
