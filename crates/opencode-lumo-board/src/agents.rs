@@ -31,8 +31,24 @@ fn working(s: &SessionInfo) -> bool {
     s.busy.is_some_and(|b| s.idle.is_none_or(|i| b > i))
 }
 
-fn status(s: &SessionInfo) -> &'static str {
-    if working(s) { "working" } else { "idle" }
+fn status(s: &SessionInfo, manual: &[String]) -> &'static str {
+    if working(s) {
+        "working"
+    } else if manual.iter().any(|m| m == &s.id) {
+        "unread"
+    } else {
+        "idle"
+    }
+}
+
+/// Sessions the human marked unread by hand (`seen.manual` in `board.db`), so a status survives
+/// a restart even when OpenCode has no unread flag of its own.
+fn manual_unread() -> Vec<String> {
+    crate::store::setting("seen.manual").unwrap_or_default().split(',').map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).collect()
+}
+
+fn set_manual_unread(ids: &[String]) -> Result<(), String> {
+    crate::store::set_setting("seen.manual", &ids.join(","))
 }
 
 /// `GET /api/sessions` (and `?archived=1`).
@@ -44,11 +60,12 @@ pub fn sessions(req: &Request) -> Response {
         Ok(v) => v,
         Err(e) => return err(e),
     };
+    let manual = manual_unread();
     let out: Vec<Value> = parse_sessions(&v)
         .into_iter()
         .filter(|s| s.parent.is_none() && if want_archived { s.archived.is_some() } else { s.archived.is_none() })
         .map(|s| {
-            let status = if want_archived { "archived" } else { status(&s) };
+            let status = if want_archived { "archived" } else { status(&s, &manual) };
             json!({ "id": s.id, "title": s.title, "directory": s.directory, "updated": s.updated, "status": status, "model": s.model.id, "agent": s.agent })
         })
         .collect();
@@ -168,4 +185,47 @@ pub fn set_follow_up(req: &Request) -> Result<Response, Response> {
     let d = follow_up_of(Some(req.required("followUp")?.as_str()));
     crate::turn::set_follow_up(d).map_err(|e| Response::error(500, e))?;
     Ok(get_follow_up())
+}
+
+/// One session's info; `GET /api/session/{id}` answers `{"data": {...}}` on newer servers.
+fn info(id: &str) -> Result<(Server, SessionInfo), Response> {
+    let server = server();
+    let v = server.read(&format!("/api/session/{id}")).map_err(err)?;
+    let s = opencode_kit::model::parse_session(if v["data"].is_object() { &v["data"] } else { &v });
+    if s.id.is_empty() {
+        return Err(Response::error(404, "no such session"));
+    }
+    Ok((server, s))
+}
+
+/// `POST /api/sessions/{id}/read`: OpenCode records the view, and the manual flag is cleared.
+pub fn read(id: &str) -> Result<Response, Response> {
+    let (server, s) = info(id)?;
+    server.view(&s.id, s.idle.unwrap_or(0)).map_err(|e| Response::error(502, format!("opencode: {e:?}")))?;
+    let mut ids = manual_unread();
+    ids.retain(|m| m != id);
+    set_manual_unread(&ids).map_err(|e| Response::error(500, e))?;
+    Ok(Response::ok(json!({ "ok": true })))
+}
+
+/// `POST /api/sessions/{id}/unread`: only a session OpenCode knows can be flagged.
+pub fn unread(id: &str) -> Result<Response, Response> {
+    info(id)?;
+    let mut ids = manual_unread();
+    if !ids.iter().any(|m| m == id) {
+        ids.push(id.to_string());
+    }
+    set_manual_unread(&ids).map_err(|e| Response::error(500, e))?;
+    Ok(Response::done())
+}
+
+/// `POST /api/sessions/{id}/archive` and `/unarchive`.
+pub fn archive(id: &str, on: bool) -> Result<Response, Response> {
+    let server = server();
+    let r = if on { server.archive(id) } else { server.unarchive(id) };
+    r.map_err(|e| {
+        forget();
+        Response::error(502, format!("opencode: {e:?}"))
+    })?;
+    Ok(Response::done())
 }
