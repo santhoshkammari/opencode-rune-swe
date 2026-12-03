@@ -10,12 +10,21 @@
 use std::sync::{Mutex, Once, OnceLock};
 use std::time::{Duration, Instant};
 
-use opencode_kernel::{Feature, KernelBuilder};
+use opencode_kernel::{Feature, KernelBuilder, Slot};
+use rune::TextEdit;
 use rune::Waker;
 
 use crate::App;
 
-/// Registers the board server launch. Everything else (routes, views) is plain Rust.
+/// The board composer's draft, per window.
+#[derive(Default)]
+pub struct LumoUi {
+    pub draft: TextEdit,
+}
+
+pub static LUMO_UI: Slot<LumoUi> = Slot::new();
+
+/// Registers the board server launch and the composer slot.
 pub struct LumoBoardFeature;
 
 impl Feature<App> for LumoBoardFeature {
@@ -24,6 +33,7 @@ impl Feature<App> for LumoBoardFeature {
     }
 
     fn register(&self, builder: &mut KernelBuilder<App>) {
+        builder.register_slot(&LUMO_UI);
         builder.add_setup("lumo.board.serve", on_setup);
     }
 }
@@ -92,4 +102,26 @@ fn read() -> Snapshot {
         channels_list: board.channels.iter().map(|c| (c.id, c.name.clone(), c.unread, c.dm)).collect(),
         error: None,
     }
+}
+
+/// Post as the human, then wake whoever the message addresses — the desktop's own composer does
+/// the same through the board API. Runs off the UI thread.
+pub fn send(channel: i64, body: String) {
+    if body.trim().is_empty() {
+        return;
+    }
+    std::thread::spawn(move || {
+        if let Err(e) = opencode_lumo_board::post(channel, opencode_lumo_board::HUMAN, &body) {
+            eprintln!("lumo-board: post: {e}");
+            return;
+        }
+        let board = opencode_lumo_board::load_board(None);
+        let Some(ch) = board.channels.iter().find(|c| c.id == channel).cloned() else { return };
+        let targets = opencode_lumo_board::turn::targets(&board, &ch, &body);
+        if targets.is_empty() {
+            return;
+        }
+        let deps = opencode_lumo_board::turn::TurnDeps::production();
+        opencode_lumo_board::turn::start_turns(&targets, channel, &deps);
+    });
 }

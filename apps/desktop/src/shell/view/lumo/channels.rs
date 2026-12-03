@@ -19,7 +19,7 @@ const META: TextStyle = TextStyle::new(11.0, 440.0).lh(15.0);
 
 static SELECTED: Mutex<Option<i64>> = Mutex::new(None);
 
-pub(crate) fn channels(p: &Pal) -> El {
+pub(crate) fn channels(s: &crate::App, p: &Pal) -> El {
     let snap = crate::lumo::snapshot();
     if let Some(e) = snap.error.as_ref() {
         return col().key("lumo-channels").w_full().h_full().center().child(text(format!("board: {e}")).font(UI_SMALL).color(p.faint));
@@ -41,8 +41,16 @@ pub(crate) fn channels(p: &Pal) -> El {
     let mut page = row().key("lumo-channels").w_full().h_full().min_h(0.0).px(24.0).pt(24.0).pb(24.0).gap(12.0);
     page = page.child(list);
     let subtitle = if unread > 0 { format!("{unread} {}", t!("rune.lumo.card.unread")) } else { t!("rune.lumo.channels.description").to_string() };
-    page = page.child(transcript::transcript(p, current, &name, &subtitle));
-    page
+    let right = col()
+        .grow(1.0)
+        .shrink()
+        .min_w(0.0)
+        .h_full()
+        .min_h(0.0)
+        .gap(8.0)
+        .child(transcript::transcript(p, current, &name, &subtitle))
+        .child(transcript::composer(s, p, current));
+    page.child(right)
 }
 
 fn selected(list: &[(i64, String, i64, bool)]) -> i64 {

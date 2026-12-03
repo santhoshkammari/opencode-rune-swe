@@ -80,3 +80,49 @@ fn clock(at: f64) -> String {
     let rem = secs % 86_400;
     format!("{:02}:{:02}", rem / 3600, (rem % 3600) / 60)
 }
+
+/// The board composer: type, Enter (or Send) posts to `channel` and wakes whoever it tags.
+pub(crate) fn composer(s: &crate::App, p: &Pal, channel: i64) -> El {
+    use opencode_ui::palette::kit;
+    use rune_kit::{ControlSize, IconButton, IconButtonVariant, TextInput};
+    use rune_theme_opencode::icons as ic;
+
+    let ui = s.kernel.slots.get(&crate::lumo::LUMO_UI);
+    let field = TextInput::new(&ui.draft)
+        .placeholder("Message the board")
+        .label("Message the board")
+        .spellcheck(false)
+        .width(None)
+        .height(34.0)
+        .plain()
+        .on_edit(|s: &mut crate::App| &mut s.kernel.slots.get_mut(&crate::lumo::LUMO_UI).draft)
+        .on_submit(move |s: &mut crate::App, _tx: &mut rune::Tx| {
+            let body = s.kernel.slots.get_mut(&crate::lumo::LUMO_UI).draft.text.clone();
+            if body.trim().is_empty() {
+                return;
+            }
+            s.kernel.slots.get_mut(&crate::lumo::LUMO_UI).draft = rune::TextEdit::default();
+            crate::lumo::send(channel, body);
+        })
+        .build(kit(p));
+    let send = IconButton::new(&ic::ARROW_UP)
+        .variant(IconButtonVariant::Submit)
+        .control_size(ControlSize::Large)
+        .label("Send")
+        .on_press_tx(move |s: &mut crate::App, _tx: &mut rune::Tx| {
+            let body = s.kernel.slots.get_mut(&crate::lumo::LUMO_UI).draft.text.clone();
+            if body.trim().is_empty() {
+                return;
+            }
+            s.kernel.slots.get_mut(&crate::lumo::LUMO_UI).draft = rune::TextEdit::default();
+            crate::lumo::send(channel, body);
+        })
+        .build(kit(p));
+    rune::row()
+        .key("lumo-composer")
+        .w_full()
+        .gap(8.0)
+        .center_y()
+        .child(field)
+        .child(send)
+}

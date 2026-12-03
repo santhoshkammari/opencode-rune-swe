@@ -10,7 +10,7 @@ use crate::view::UI_SMALL;
 
 use super::transcript;
 
-pub(crate) fn kiwi(p: &Pal) -> El {
+pub(crate) fn kiwi(s: &crate::App, p: &Pal) -> El {
     let snap = crate::lumo::snapshot();
     let Some((id, _, unread, _)) = snap.channels_list.iter().find(|c| c.1 == "dm-kiwi") else {
         return col()
@@ -30,4 +30,5 @@ pub(crate) fn kiwi(p: &Pal) -> El {
         .pt(24.0)
         .pb(24.0)
         .child(transcript::transcript(p, *id, "Kiwi", &subtitle))
+        .child(transcript::composer(s, p, *id))
 }
