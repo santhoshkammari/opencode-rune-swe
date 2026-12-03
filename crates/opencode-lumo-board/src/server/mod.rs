@@ -51,6 +51,8 @@ fn route(req: &Request) -> Result<Response, Response> {
         ("POST", ["api", "sessions", s, "prompt"]) => crate::agents::prompt(s, req)?,
         ("POST", ["api", "sessions", s, "stop"]) => crate::agents::stop(s),
         ("GET", ["api", "catalog"]) => crate::agents::catalog(),
+        ("GET", ["api", "settings", "follow-up"]) => crate::agents::get_follow_up(),
+        ("POST", ["api", "settings", "follow-up"]) => crate::agents::set_follow_up(req)?,
         ("GET", ["api", "tasks"]) => crate::dash::list(req),
         ("POST", ["api", "tasks"]) => crate::dash::add(req)?,
         ("POST", ["api", "tasks", t]) => crate::dash::edit(id(t)? as u32, req)?,

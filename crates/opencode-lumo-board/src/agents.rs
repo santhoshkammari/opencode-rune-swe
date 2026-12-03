@@ -97,9 +97,9 @@ pub fn messages(session: &str) -> Response {
     Response::ok(json!({ "messages": list, "working": working }))
 }
 
-/// `POST /api/sessions/{id}/prompt {text}`.
+/// `POST /api/sessions/{id}/prompt {text}`: mid-turn the follow-up setting decides steer or queue.
 pub fn prompt(session: &str, req: &Request) -> Result<Response, Response> {
-    let prompt = opencode_kit::prompt::Prompt { text: req.required("text")?, delivery: None, ..Default::default() };
+    let prompt = opencode_kit::prompt::Prompt { text: req.required("text")?, delivery: Some(follow_up()), ..Default::default() };
     server().send(session, &prompt).map_err(err)?;
     Ok(Response::done())
 }
@@ -141,4 +141,26 @@ pub fn catalog() -> Response {
         forget();
     }
     Response::ok(json!({ "agents": agents, "models": models }))
+}
+
+/// Settings › Follow-up behaviour: `steer` (default) or `queue`, kept in `board.db`.
+pub fn follow_up() -> opencode_kit::model::Delivery {
+    follow_up_of(crate::store::setting("follow-up").as_deref())
+}
+
+pub fn follow_up_of(value: Option<&str>) -> opencode_kit::model::Delivery {
+    match value.map(str::trim) {
+        Some("queue") => opencode_kit::model::Delivery::Queue,
+        _ => opencode_kit::model::Delivery::Steer,
+    }
+}
+
+pub fn get_follow_up() -> Response {
+    Response::ok(json!({ "followUp": follow_up().as_str() }))
+}
+
+pub fn set_follow_up(req: &Request) -> Result<Response, Response> {
+    let d = follow_up_of(Some(req.required("followUp")?.as_str()));
+    crate::store::set_setting("follow-up", d.as_str()).map_err(|e| Response::error(500, e))?;
+    Ok(get_follow_up())
 }
