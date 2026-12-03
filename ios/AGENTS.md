@@ -37,7 +37,7 @@ lumo-rune/
 ## Run it
 
 1. Laptop: `cargo build && target/debug/lumo-rune serve` (port 7744, `LUMO_PORT` to change).
-   The token is created on first run at `~/.config/lumo/serve.token`.
+   The token is created on first run at `~/.lumo/serve.token`.
 2. Phone: same Wi-Fi, open Lumo, enter `http://<laptop-ip>:7744` and the token.
    Allow "Local Network" when iOS asks.
 
@@ -81,7 +81,7 @@ This is a personal sideloaded app, not an App Store build.
 1. Add the route to `route()` in `src/serve/mod.rs` and the handler in the matching module.
    Reuse the desktop's functions (`work::`, `git::`, `prs::`, `remote::`, `convo::`) rather than
    rewriting logic, so the phone and desktop never disagree.
-2. Test it from the laptop: `curl -H "Authorization: Bearer $(cat ~/.config/lumo/serve.token)" localhost:7744/api/...`
+2. Test it from the laptop: `curl -H "Authorization: Bearer $(cat ~/.lumo/serve.token)" localhost:7744/api/...`
 3. Add the model to `API.swift`, then the view. Pure logic goes in `SlackLogic.swift` with a test in
    `ios/LumoLogic` (`cd ios/LumoLogic && swift test`, runs on Linux). `python ios/scripts/smoke_api.py`
    checks every GET the app makes against the Swift models. Conversations reuse `ConversationView`

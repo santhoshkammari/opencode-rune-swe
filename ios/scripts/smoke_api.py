@@ -1,7 +1,7 @@
 """Read-only smoke test: every GET the iPhone app makes returns the JSON keys its Swift models decode.
 
 Usage: python ios/scripts/smoke_api.py [server]   (default http://localhost:7744)
-Reads the token from ~/.config/lumo/serve.token and never prints it.
+Reads the token from ~/.lumo/serve.token (the ported board server) and never prints it.
 """
 import json
 import sys
@@ -9,7 +9,10 @@ import urllib.request
 from pathlib import Path
 
 SERVER = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:7744"
-TOKEN = (Path.home() / ".config/lumo/serve.token").read_text().strip()
+token_file = Path.home() / ".lumo/serve.token"
+if not token_file.exists():
+    token_file = Path.home() / ".config/lumo/serve.token"  # old Lumo server
+TOKEN = token_file.read_text().strip()
 
 # Keys each Swift model requires (API.swift). Optional keys are left out.
 MODELS = {

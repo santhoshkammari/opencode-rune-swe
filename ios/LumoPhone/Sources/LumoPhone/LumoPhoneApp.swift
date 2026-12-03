@@ -370,12 +370,12 @@ struct ConnectionEditor: View {
                 }
                 Section {
                     TextField("Name", text: $name)
-                    TextField("https://lumo-….opentunnel… or http://laptop-ip:7744", text: $server)
+                    TextField("https://lumo-….opentunnel… or http://laptop-ip:\(LumoDefaults.port)", text: $server)
                         .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
                     SecureField("Token", text: $token)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                 } footer: {
-                    Text("Paste the URL `lumo-rune serve --remote` prints, and the token from ~/.config/lumo/serve.token on the laptop.")
+                    Text("Paste the URL `lumo-rune serve --remote` prints, and the token from \(LumoDefaults.tokenFile) on the laptop.")
                 }
             }
             .navigationTitle(first ? "" : connection == nil ? "New Connection" : "Edit Connection")

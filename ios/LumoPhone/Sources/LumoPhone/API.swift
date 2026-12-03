@@ -4,7 +4,15 @@ struct LumoError: LocalizedError {
     let errorDescription: String?
 }
 
-/// Talks to `lumo serve` on the laptop. Every value goes up as a string; the server reads
+/// The ported board server (`crates/opencode-lumo-board`): plain HTTP on `:7744`, with the
+/// bearer token in `~/.lumo/serve.token` on the laptop. The phone cannot read the laptop's
+/// home directory, so the address and token are still typed into the connection editor.
+enum LumoDefaults {
+    static let port = 7744
+    static let tokenFile = "~/.lumo/serve.token"
+}
+
+/// Talks to the board server on the laptop. Every value goes up as a string; the server reads
 /// query parameters and JSON bodies the same way.
 struct Lumo: Sendable {
     let server: String
