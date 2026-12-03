@@ -82,7 +82,7 @@ fn cards(snap: &Snapshot, s: &App) -> Vec<Card> {
         Card { key: "unread", label: t!("rune.lumo.card.unread"), value: n(snap.unread), hint: "Channels", go: Route::Channels },
         Card { key: "channels", label: t!("rune.lumo.card.channels"), value: n(snap.channels), hint: "Channels", go: Route::Channels },
         Card { key: "dms", label: t!("rune.lumo.card.dms"), value: n(snap.dms), hint: "Kiwi", go: Route::Kiwi },
-        Card { key: "agents", label: t!("rune.lumo.card.agents"), value: n(snap.agents), hint: "Kiwi", go: Route::Kiwi },
+        Card { key: "agents", label: t!("rune.lumo.card.agents"), value: n(snap.agents), hint: "Agents", go: Route::Agents },
         Card { key: "working", label: t!("rune.lumo.card.working"), value: n(snap.working), hint: "Channels", go: Route::Channels },
         Card { key: "idle", label: t!("rune.lumo.card.idle"), value: n((snap.agents - snap.working).max(0)), hint: "Kiwi", go: Route::Kiwi },
         Card { key: "sessions", label: t!("rune.lumo.card.sessions"), value: n(s.tabs.len() as i64), hint: "Other", go: Route::Home },

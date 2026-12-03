@@ -55,6 +55,17 @@ fn on_setup(_app: &mut App, _waker: Waker) {
     });
 }
 
+/// One agent as the Agents page lists it: who it is, what runs its turns, and its live state.
+/// `unread` is its own DM's count, so the page can badge the agent the messages came from.
+#[derive(Clone, Debug, Default)]
+pub struct AgentRow {
+    pub handle: String,
+    pub display: String,
+    pub model: String,
+    pub working: bool,
+    pub unread: i64,
+}
+
 /// What the Home grid shows. `error` is the board's own message, so a card can say why it is empty
 /// instead of pretending a zero is real.
 #[derive(Clone, Debug, Default)]
@@ -65,6 +76,7 @@ pub struct Snapshot {
     pub agents: i64,
     pub working: i64,
     pub channels_list: Vec<(i64, String, i64, bool)>,
+    pub agents_list: Vec<AgentRow>,
     pub tasks_today: i64,
     pub tasks_open: i64,
     pub skills: i64,
@@ -98,18 +110,40 @@ fn read() -> Snapshot {
         board.channels.iter().any(|c| opencode_lumo_board::locks::turn_busy(handle, c.id))
     };
     let agents = board.members.iter().filter(|m| m.kind == "agent").collect::<Vec<_>>();
+    let agents_list = agents
+        .iter()
+        .map(|m| AgentRow {
+            handle: m.handle.clone(),
+            display: if m.display.is_empty() { m.handle.clone() } else { m.display.clone() },
+            model: m.model.clone(),
+            working: working(&m.handle),
+            unread: board
+                .channels
+                .iter()
+                .find(|c| c.dm && c.name == format!("dm-{}", m.handle))
+                .map_or(0, |c| c.unread),
+        })
+        .collect::<Vec<_>>();
     Snapshot {
         unread: board.channels.iter().map(|c| c.unread).sum(),
         channels: board.channels.iter().filter(|c| !c.dm).count() as i64,
         dms: board.channels.iter().filter(|c| c.dm).count() as i64,
-        agents: agents.len() as i64,
-        working: agents.iter().filter(|m| working(&m.handle)).count() as i64,
+        agents: agents_list.len() as i64,
+        working: agents_list.iter().filter(|a| a.working).count() as i64,
         channels_list: board.channels.iter().map(|c| (c.id, c.name.clone(), c.unread, c.dm)).collect(),
+        agents_list,
         tasks_today: extras::tasks_today(),
         tasks_open: extras::tasks_open(),
         skills: extras::skills(),
         error: None,
     }
+}
+
+/// The DM channel that belongs to `handle` (`dm-<handle>`), from the snapshot the pages read, so
+/// a view never opens `board.db` itself.
+pub fn dm_id(handle: &str) -> Option<i64> {
+    let name = format!("dm-{handle}");
+    snapshot().channels_list.iter().find(|c| c.3 && c.1 == name).map(|c| c.0)
 }
 
 /// Post as the human, then wake whoever the message addresses — the desktop's own composer does
