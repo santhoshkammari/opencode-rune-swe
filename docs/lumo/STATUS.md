@@ -41,6 +41,7 @@ Updated by @kiwi. Plan: [`PLAN.md`](PLAN.md). Channel: `#oc-rune-lumo`.
 | Rewrite | `lumo/rewrite` | **merged**: `/api/rewrite` + rewrite settings, the phone composer ✨ |
 | Repo discovery | `dev` | **merged**: `/api/repos/discover` |
 | Session actions | `dev` | **merged**: read, unread, archive, unarchive |
+| Chat / talk | `dev` | **merged**: `/api/chat` (+new, background kiwi reply) and `/api/talk` PR notes |
 
 ## What works today
 
@@ -150,7 +151,8 @@ Updated by @kiwi. Plan: [`PLAN.md`](PLAN.md). Channel: `#oc-rune-lumo`.
 
 ### Known API gaps (phone)
 
-`/api/chat`, `/api/chat/new`, `/api/talk`. Next slices.
+None: every `/api/*` path `ios/LumoPhone/Sources/LumoPhone/*.swift` calls now answers on the
+ported server.
 
 ## 02:08 check-in
 
