@@ -75,30 +75,15 @@ pub fn view(s: &App, p: &Pal) -> El {
         )
         .child(
             action_btn(p, "nav-channels", &ic::COMMENT, t!("rune.lumo.nav.channels"), channels_active)
-                .on_press_tx(|s: &mut App, tx: &mut Tx| {
-                    s.close_settings();
-                    *s.opening = None;
-                    *s.route = Route::Channels;
-                    tx.settle();
-                }),
+                .on_press_tx(|s: &mut App, tx: &mut Tx| open_lumo_page(s, Route::Channels, tx)),
         )
         .child(
             action_btn(p, "nav-lumo-home", &ic::GRID_PLUS, t!("rune.lumo.nav.home"), lumo_home_active)
-                .on_press_tx(|s: &mut App, tx: &mut Tx| {
-                    s.close_settings();
-                    *s.opening = None;
-                    *s.route = Route::LumoHome;
-                    tx.settle();
-                }),
+                .on_press_tx(|s: &mut App, tx: &mut Tx| open_lumo_page(s, Route::LumoHome, tx)),
         )
         .child(
             action_btn(p, "nav-kiwi", &ic::MODELS, t!("rune.lumo.nav.kiwi"), kiwi_active)
-                .on_press_tx(|s: &mut App, tx: &mut Tx| {
-                    s.close_settings();
-                    *s.opening = None;
-                    *s.route = Route::Kiwi;
-                    tx.settle();
-                }),
+                .on_press_tx(|s: &mut App, tx: &mut Tx| open_lumo_page(s, Route::Kiwi, tx)),
         )
         .child(
             action_btn(p, "nav-home", home_glyph, t!("rune.lumo.nav.other"), home_active)
@@ -218,6 +203,18 @@ pub fn view(s: &App, p: &Pal) -> El {
         .child(bar)
         .child(scroller)
         .children(shelf)
+}
+
+/// Opens one of Lumo's pages from the Sessions-mode action column. Keeps OpenCode's Home
+/// behaviour intact: Home returns to the session the page was opened from, as Automations does.
+fn open_lumo_page(s: &mut App, route: Route, tx: &mut Tx) {
+    s.close_settings();
+    if let Some(cur) = s.current_tab() {
+        *s.gestures.home_return_tab = Some(cur);
+    }
+    *s.opening = None;
+    *s.route = route;
+    tx.instant();
 }
 
 fn action_btn(p: &Pal, key: &'static str, glyph: &'static rune::Icon, label: &'static str, pressed: bool) -> El {
