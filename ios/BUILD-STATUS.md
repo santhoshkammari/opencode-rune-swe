@@ -72,6 +72,31 @@ ios/scripts/ipa.sh                     # optional packaging
 - **Not needed:** macOS, Xcode.app, a simulator, or the SwiftUI app's dependencies
   other than the SDK above.
 
-## Smoke section
+## Smoke (iOS API contract)
 
-See below.
+This part does not need the iOS toolchain, so it ran on this host:
+
+```sh
+python3 ios/scripts/smoke_api.py http://127.0.0.1:7744
+# token: ~/.lumo/serve.token (fallback ~/.config/lumo/serve.token for the old server)
+```
+
+Server: whatever is listening on `:7744` (`lumo-rune serve` on this host; same board
+API and same `~/.lumo/board.db`). All models in `API.swift` decoded:
+
+```text
+ok   GET /api/channels: 15 rows
+ok   GET /api/channels/{id}/messages: 16 channels (0-15 rows each)
+ok   GET /api/members: 13 rows (includes a human)
+ok   GET /api/repos: 1 rows
+ok   GET /api/sessions: 35 rows
+ok   GET /api/tasks: 0 rows
+ok   GET /api/home/counts
+ok   GET /api/prs: 0 rows
+ok   GET /api/changes: 0 rows
+ok   GET /api/worktrees: 7 rows
+PASS
+```
+
+Exit code 0. The Swift models and the ported board agree on every GET the app makes.
+The app itself still needs a build (and a signed install) on a machine with xtool + Swift.
