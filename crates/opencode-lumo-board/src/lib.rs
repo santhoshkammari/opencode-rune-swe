@@ -26,6 +26,7 @@ pub mod session;
 pub mod store;
 pub mod tools;
 pub mod turn;
+pub mod usage;
 
 pub use dirs::{board_db, state_dir, workspace};
 pub use store::{
