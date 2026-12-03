@@ -10,6 +10,7 @@
 pub mod dirs;
 pub mod mentions;
 pub mod schema;
+pub mod server;
 pub mod store;
 
 pub use dirs::{board_db, state_dir, workspace};

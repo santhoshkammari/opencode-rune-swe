@@ -1,0 +1,52 @@
+//! The board's HTTP API: routing plus the listener. Storage lives in [`crate::store`]; this module
+//! only translates requests into store calls and JSON.
+
+pub mod http;
+pub mod routes;
+
+use std::sync::mpsc;
+
+pub use http::{Request, Response, load_or_create_token, token_path};
+
+use crate::HUMAN;
+
+/// Start the server on `addr` (e.g. `0.0.0.0:7744`) in a background thread. Returns the bound port.
+pub fn start(addr: &str) -> Result<u16, String> {
+    let token = load_or_create_token()?;
+    let (tx, rx) = mpsc::channel();
+    let addr = addr.to_string();
+    std::thread::spawn(move || {
+        if let Err(e) = http::serve(&addr, token, tx) {
+            eprintln!("lumo board: {e}");
+        }
+    });
+    rx.recv_timeout(std::time::Duration::from_secs(10)).map_err(|e| format!("board did not start: {e}"))
+}
+
+/// Start on `LUMO_PORT`, else 7744.
+pub fn start_default() -> Result<u16, String> {
+    let port = std::env::var("LUMO_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(http::DEFAULT_PORT);
+    start(&format!("0.0.0.0:{port}"))
+}
+
+fn route(req: &Request) -> Result<Response, Response> {
+    let segments: Vec<&str> = req.path().trim_matches('/').split('/').collect();
+    let id = |s: &str| s.parse::<i64>().map_err(|_| Response::error(400, "bad id"));
+    Ok(match (req.method(), segments.as_slice()) {
+        ("GET", ["api", "health"]) => routes::health(),
+        ("GET", ["api", "channels"]) => routes::channels(),
+        ("POST", ["api", "channels"]) => routes::create_channel(req)?,
+        ("GET", ["api", "channels", c, "messages"]) => routes::messages(id(c)?),
+        ("POST", ["api", "channels", c, "messages"]) => routes::send(id(c)?, req)?,
+        ("POST", ["api", "channels", c, "clear"]) => routes::clear(id(c)?),
+        ("POST", ["api", "channels", c, "delete"]) => routes::delete_channel(id(c)?),
+        ("GET", ["api", "channels", _c, "working"]) => Response::ok(serde_json::json!([])),
+        ("GET", ["api", "members"]) => routes::members(),
+        ("POST", ["api", "members"]) => routes::save_agent(req)?,
+        ("POST", ["api", "members", h, "delete"]) => routes::delete_agent(h),
+        ("POST", ["api", "dms"]) => routes::open_dm(req)?,
+        ("GET", ["api", "home", "counts"]) => routes::counts(),
+        ("GET", ["api", "me"]) => Response::ok(serde_json::json!({ "handle": HUMAN })),
+        _ => Response::error(404, "not found"),
+    })
+}
