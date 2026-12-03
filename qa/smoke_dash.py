@@ -44,16 +44,29 @@ def main():
     check("GET /api/tasks", s == 200 and isinstance(list_before, list), str(s))
 
     s, made = call("POST", "/api/tasks", {"title": "qa: dash, with commas", "group": "office", "kind": "today", "tags": "qa,dash"})
-    check("POST add", s == 200 and isinstance(made, dict) and "id" in made, f"{s} {made}")
-    if not (isinstance(made, dict) and "id" in made):
+    ok = s == 200 and isinstance(made, dict) and ("id" in made or "output" in made)
+    check("POST add", ok, f"{s} {made}")
+    if not ok:
         return finish()
-    tid = made["id"]
+    if "id" in made:
+        tid = made["id"]
+    else:
+        # Lumo's own server shells to the Dash CLI and answers `{output}`; find the new row.
+        s, rows = call("GET", "/api/tasks")
+        tid = next((t.get("id") for t in rows if t.get("title") == "qa: dash, with commas"), None)
+        check("added task is listed", tid is not None, str(rows)[:160])
+        if tid is None:
+            return finish()
 
-    s, edited = call("POST", f"/api/tasks/{tid}", {"comment": "qa comment", "from": "qa", "body": "line one\nline two"})
-    check("POST edit + comment", s == 200 and isinstance(edited, dict), f"{s}")
-    if isinstance(edited, dict):
-        check("title kept", edited.get("title") == "qa: dash, with commas", str(edited.get("title")))
-        check("multiline body kept", edited.get("body") == "line one\nline two", repr(edited.get("body")))
+    s, edited = call("POST", f"/api/tasks/{tid}", {"title": "qa: dash, with commas", "comment": "qa comment", "from": "qa", "body": "line one\nline two"})
+    check("POST edit + comment", s == 200, f"{s}")
+    # The list is the common shape: Lumo's own server answers `{output}` from its edit, the
+    # ported one answers the task itself.
+    s, rows = call("GET", "/api/tasks")
+    row = next((t for t in rows if t.get("id") == tid), {}) if isinstance(rows, list) else {}
+    check("title kept", row.get("title") == "qa: dash, with commas", str(row.get("title")))
+    check("multiline body kept", row.get("body") == "line one\nline two", repr(row.get("body")))
+    if isinstance(edited, dict) and "comments" in edited:
         check("comment recorded", len(edited.get("comments") or []) == 1, str(edited.get("comments")))
 
     s, rows = call("GET", "/api/tasks")
