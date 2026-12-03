@@ -97,6 +97,8 @@ pub fn build() -> Kernel<App> {
     register_core_systems(&mut b);
     b.with_feature(&crate::surfaces::automations::AutomationsFeature);
     b.with_feature(&crate::surfaces::egg::EggFeature);
+    #[cfg(not(target_arch = "wasm32"))]
+    b.with_feature(&crate::lumo::LumoBoardFeature);
     #[cfg(feature = "office")]
     b.with_feature(&crate::surfaces::office::OfficeFeature);
     #[cfg(not(target_arch = "wasm32"))]

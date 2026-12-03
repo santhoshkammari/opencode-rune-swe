@@ -85,6 +85,7 @@ mod app;
 mod dialogs;
 mod exports;
 mod kernel;
+mod lumo;
 mod plugin_host;
 mod session;
 mod shell;

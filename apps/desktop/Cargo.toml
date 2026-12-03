@@ -110,6 +110,7 @@ mimalloc = { version = "0.1", default-features = false }
 opencode-feature-dictation = { path = "../../features/dictation" }
 opencode-feature-notifications = { path = "../../features/notifications" }
 opencode-feature-open-in = { path = "../../features/open-in" }
+opencode-lumo-board = { path = "../../crates/opencode-lumo-board" }
 opencode-feature-updater = { path = "../../features/updater" }
 procwatch.workspace = true
 rune = { workspace = true, features = ["native-file-dialog", "metal-backend", "tooling", "keys-overlay"] }

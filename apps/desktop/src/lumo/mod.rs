@@ -1,0 +1,93 @@
+//! Lumo's board, embedded in the desktop app: starts the board server once per launch and gives
+//! the Lumo Home grid a cheap, cached snapshot of the board.
+//!
+//! Additive by design (`docs/lumo/PLAN.md` §0): the board lives in
+//! `crates/opencode-lumo-board`, no existing OpenCode surface is touched, and the server is a
+//! background thread that fails softly when another Lumo is already on the port.
+
+#![cfg(not(target_arch = "wasm32"))]
+
+use std::sync::{Mutex, Once, OnceLock};
+use std::time::{Duration, Instant};
+
+use opencode_kernel::{Feature, KernelBuilder};
+use rune::Waker;
+
+use crate::App;
+
+/// Registers the board server launch. Everything else (routes, views) is plain Rust.
+pub struct LumoBoardFeature;
+
+impl Feature<App> for LumoBoardFeature {
+    fn id(&self) -> &'static str {
+        "lumo.board"
+    }
+
+    fn register(&self, builder: &mut KernelBuilder<App>) {
+        builder.add_setup("lumo.board.serve", on_setup);
+    }
+}
+
+/// Start `opencode-lumo-board` on the first window's setup. A second window is a no-op, and a
+/// board already listening on the port (the standalone `lumo-rune serve`, for example) wins.
+fn on_setup(_app: &mut App, _waker: Waker) {
+    static START: Once = Once::new();
+    START.call_once(|| {
+        std::thread::Builder::new()
+            .name("lumo-board".into())
+            .spawn(|| match opencode_lumo_board::server::start_default() {
+                Ok(port) => eprintln!("lumo-board: listening on :{port}"),
+                Err(e) => eprintln!("lumo-board: {e}"),
+            })
+            .ok();
+    });
+}
+
+/// What the Home grid shows. `error` is the board's own message, so a card can say why it is empty
+/// instead of pretending a zero is real.
+#[derive(Clone, Debug, Default)]
+pub struct Snapshot {
+    pub unread: i64,
+    pub channels: i64,
+    pub dms: i64,
+    pub agents: i64,
+    pub working: i64,
+    pub error: Option<String>,
+}
+
+static CACHE: OnceLock<Mutex<Option<(Instant, Snapshot)>>> = OnceLock::new();
+const TTL: Duration = Duration::from_secs(2);
+
+/// The board as the grid needs it, refreshed at most every two seconds. Views run on the UI
+/// thread; this keeps a poll from opening SQLite every frame.
+pub fn snapshot() -> Snapshot {
+    let cell = CACHE.get_or_init(|| Mutex::new(None));
+    let mut guard = cell.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((at, snap)) = guard.as_ref() {
+        if at.elapsed() < TTL {
+            return snap.clone();
+        }
+    }
+    let snap = read();
+    *guard = Some((Instant::now(), snap.clone()));
+    snap
+}
+
+fn read() -> Snapshot {
+    let board = opencode_lumo_board::load_board(None);
+    if let Some(e) = board.error {
+        return Snapshot { error: Some(e), ..Snapshot::default() };
+    }
+    let working = |handle: &str| {
+        board.channels.iter().any(|c| opencode_lumo_board::locks::turn_busy(handle, c.id))
+    };
+    let agents = board.members.iter().filter(|m| m.kind == "agent").collect::<Vec<_>>();
+    Snapshot {
+        unread: board.channels.iter().map(|c| c.unread).sum(),
+        channels: board.channels.iter().filter(|c| !c.dm).count() as i64,
+        dms: board.channels.iter().filter(|c| c.dm).count() as i64,
+        agents: agents.len() as i64,
+        working: agents.iter().filter(|m| working(&m.handle)).count() as i64,
+        error: None,
+    }
+}

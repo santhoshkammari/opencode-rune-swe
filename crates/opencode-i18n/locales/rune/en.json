@@ -515,5 +515,22 @@
   "rune.plugins.inspector.repl.placeholder": "Evaluate JavaScript in this plugin's VM…",
   "rune.plugins.inspector.repl.run": "Run",
   "rune.plugins.inspector.repl.notRunning": "Plugin is not running. Reload or enable it to evaluate expressions.",
-  "rune.plugins.inspector.missing": "This plugin is no longer loaded."
+  "rune.plugins.inspector.missing": "This plugin is no longer loaded.",
+  "rune.lumo.home.allRead": "Everything is read",
+  "rune.lumo.card.unread": "unread",
+  "rune.lumo.card.channels": "Channels",
+  "rune.lumo.card.dms": "DMs",
+  "rune.lumo.card.agents": "Agents",
+  "rune.lumo.card.working": "Working",
+  "rune.lumo.card.idle": "Idle",
+  "rune.lumo.card.sessions": "Open sessions",
+  "rune.lumo.card.worktrees": "Worktrees",
+  "rune.lumo.card.prs": "Open PRs",
+  "rune.lumo.card.tasks": "Tasks",
+  "rune.lumo.card.automations": "Automations",
+  "rune.lumo.card.usage": "Usage",
+  "rune.lumo.card.fuel": "Fuel",
+  "rune.lumo.card.skills": "Skills",
+  "rune.lumo.card.chat": "Lumo chat",
+  "rune.lumo.card.system": "System"
 }
