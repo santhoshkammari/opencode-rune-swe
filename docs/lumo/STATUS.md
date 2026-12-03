@@ -6,55 +6,64 @@ Updated by @kiwi. Plan: [`PLAN.md`](PLAN.md). Channel: `#oc-rune-lumo`.
 
 | Check | Result |
 |---|---|
-| `dev` HEAD | `e2dcd78a` + merges |
-| `cargo check --workspace --all-targets` | **passes**, warnings only, 3m34s cold |
-| `scripts/guardrails.sh` | **11/11 pass** in 28.3 s (11 checks) |
+| `cargo check --workspace --all-targets` | **passes** (warnings only, 3m34s cold) |
+| `cargo build -p opencode-desktop` | **links**, 2m07s cold |
+| `scripts/guardrails.sh` | **11/11 pass** |
 | Rust tests | none in the workspace (guardrails rule) — QA lives in `qa/` |
 | Source of truth | `lumo-rune` `main` @ `bb8e159` |
 
 ## Progress
 
-| Slice | Worktree | Branch | State |
-|---|---|---|---|
-| plan | — | `dev` | merged |
-| qa harness | `worktrees/oc-lumo-qa` | `lumo/qa` | merged (16/16 board checks green) |
-| board store | `worktrees/oc-lumo-board` | `lumo/board` | merged: schema, members, channels, messages, settings, mentions |
-| board HTTP API | `worktrees/oc-lumo-board` | `lumo/board` | merged: token auth, `/api/health`, channels, members, DMs, messages, home counts |
-| sidebar | `worktrees/oc-lumo-sidebar` | `lumo/sidebar` | not started |
-| home grid | `worktrees/oc-lumo-home` | `lumo/home` | not started |
-| ios | `worktrees/oc-lumo-ios` | `lumo/ios` | not started |
+| Slice | Branch | State |
+|---|---|---|
+| plan | `dev` | merged |
+| qa harness | `lumo/qa` | merged; `qa/smoke_board.py` 16/16 |
+| board store | `lumo/board` | merged: schema, members, channels, messages, settings, mentions, locks, turn engine, message wake-up |
+| board HTTP API | `lumo/board` | merged: token auth, health, channels, members, DMs, messages, home counts |
+| sidebar | `lumo/sidebar` | merged: Channels, Home, Kiwi entries + Other rename + routes |
+| Home grid | `dev` | merged: 16 live cards, board snapshot 2 s cache |
+| Channels | `dev` | merged: channel list, live transcript, composer that posts and wakes agents |
+| Kiwi | `dev` | merged: `dm-kiwi` transcript + composer |
+| iOS tree | `lumo/ios` | merged: `ios/` copied as-is (39 files, 10k lines) |
+| board tools | `lumo/board` | in progress (`tools/`): ls, ask, read, update, export, create_channel + plugin |
+| Agents page | `lumo/agents` | in progress |
+| iOS build | `lumo/ios` | in progress: xtool status + API smoke |
 
-### What works today
+## What works today
 
-- `crates/opencode-lumo-board` compiles standalone and opens the **real** Lumo `board.db`
-  schema, creating `#general` + `@kiwi` + `dm-kiwi` on a fresh board.
-- The ported HTTP server answers `/api/health`, `/api/channels`, `/api/channels/{id}/messages`,
-  `/api/members`, `/api/dms`, `/api/home/counts` and rejects a bad token with 401.
-- `qa/smoke_board.py` passes 16/16 against both the old `lumo-rune serve` (:7744) and the new
-  crate (:7745) — the API contract is proven compatible.
+- The desktop app **starts the board server** on launch (`LumoBoardFeature`, `apps/desktop/src/lumo/mod.rs`),
+  on `:7744` (`LUMO_PORT` override), failing softly if a standalone server holds the port.
+- The Lumo pages are real, not placeholders:
+  - **Home** — 4×4 grid; unread/channels/DMs/agents/working/idle/sessions are live, every card
+    routes somewhere, board errors show instead of fake zeros.
+  - **Channels** — list of channels and DMs with unread badges, transcript of the selected
+    channel, composer that posts as the human and wakes the agents the message tags.
+  - **Kiwi** — `dm-kiwi` transcript + composer.
+- The board crate opens the **real** `~/.lumo/board.db` schema (no migration) and seeds
+  `#general`, `@kiwi`, `dm-kiwi` on a fresh board.
 - Standalone runner: `cargo run -p opencode-lumo-board --bin lumo-board -- 127.0.0.1:7745`.
 
-### Not ported yet (next)
+## Verified this session
 
-1. **Turn engine** — `targets`, steering/queue, `deliver_live`, `start_turns`, `TalkLock`,
-   `turn_busy` (needs `opencode run` spawning). Blocks `working` and message wake-up.
-2. **`lumo_*` tools** — `src/tools.rs` + `plugins/board-tools/index.js`. Decide between a
-   `tool` subcommand in the app and an HTTP-backed plugin.
-3. **Sidebar** — `Route::Channels/LumoHome/Kiwi`, nav buttons, unread badges, Other rename.
-4. **Home grid** — 16 cards.
-5. **Feature ports** — channels/agents/dash/code/PRs/pages/automations/usage/chat.
-6. **iOS** — copy the tree, point it at the ported server, build with xtool.
+- Board API contract: 16/16 checks against the ported server (`LUMO_OPENCODE=/bin/true` so QA
+  never spawns a real turn).
+- `cargo build -p opencode-desktop` links the whole app with the board, the grid and the pages.
+- `scripts/guardrails.sh` 11/11 after the `net-trust` fix in the board's OpenCode client.
+- `cargo` is not on the non-login PATH: `export PATH="$HOME/.cargo/bin:$PATH"`.
+- Builds share `CARGO_TARGET_DIR=/home/ng6309/datascience/santhosh/target-oc-lumo` (app) and
+  `.../target-lumo-board` (crate-only).
+
+## Next
+
+1. Finish the tools slice (`lumo/board`): `ls/ask/read/update/export/create_channel`, `tool`
+   subcommand, `plugins/lumo-board/`.
+2. Merge the Agents page (`lumo/agents`).
+3. Remaining API surface: `/api/catalog`, `/api/sessions`, `/api/tasks`, `/api/skills`,
+   `/api/usage`, `/api/fuel`, `/api/notify`, `/api/automations`, `/api/open`, `/api/uploads`,
+   then code/PRs/GitHub.
+4. Make the remaining Home cards live (tasks, worktrees, PRs, usage, fuel, skills).
+5. iOS build result + smoke.
 
 ## Automation
 
-`lumo-port-hourly` — every hour, prompts this session with the check-in above:
-status → next slice → worktree → verify → merge → report. Created
-`2026-12-03T18:01+05:30`, first run `19:01`.
-
-## Blockers / notes
-
-- The desktop app does not start the board yet. That needs a small `features/lumo-board`
-  feature crate; scouted, not written.
-- `cargo` is not on the non-login PATH: always `export PATH="$HOME/.cargo/bin:$PATH"`.
-- Builds share `CARGO_TARGET_DIR=/home/ng6309/datascience/santhosh/target-oc-lumo` (main) and
-  `.../target-lumo-board` (crate-only) to avoid N full rebuilds across worktrees.
+`lumo-port-hourly` — every hour: status → next slice → verify → merge → report.
