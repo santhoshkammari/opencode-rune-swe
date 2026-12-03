@@ -14,7 +14,7 @@ export LUMO_BASE LUMO_TOKEN
 
 suites=("$@")
 if [ ${#suites[@]} -eq 0 ]; then
-  suites=(board agents code media nav)
+  suites=(board agents code media dash nav)
 fi
 
 fail=0
@@ -26,6 +26,7 @@ for s in "${suites[@]}"; do
     agents) python3 qa/smoke_agents.py ;;
     code)   python3 qa/smoke_code.py ;;
     media)  python3 qa/smoke_media.py ;;
+    dash)   python3 qa/smoke_dash.py ;;
     nav)    bash qa/smoke_nav.sh ;;
     *)      echo "unknown suite: $s"; fail=1; continue ;;
   esac

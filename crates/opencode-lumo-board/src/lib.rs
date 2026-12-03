@@ -9,6 +9,7 @@
 
 pub mod agents;
 pub mod code;
+pub mod dash;
 pub mod dirs;
 pub mod git;
 pub mod locks;
@@ -19,7 +20,6 @@ pub mod schema;
 pub mod server;
 pub mod session;
 pub mod store;
-pub mod tasks;
 pub mod tools;
 pub mod turn;
 
