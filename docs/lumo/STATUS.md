@@ -31,6 +31,7 @@ Updated by @kiwi. Plan: [`PLAN.md`](PLAN.md). Channel: `#oc-rune-lumo`.
 | API surface | `lumo/api` | **merged**: sessions, catalog, tasks, skills, repos, notify, home counts |
 | Code API | `lumo/code` | **merged**: worktrees, branches, changes, files, file, diff, commits, commit patch, stage/unstage, commit, pull/push |
 | PRs | `lumo/code` | **merged**: local PRs (create/list/diff/merge/status) and GitHub reads via `gh` |
+| Dash | `lumo/dash` | **merged**: full task store (add/edit/comment/archive/restore) + Dash page |
 
 ## What works today
 
@@ -93,6 +94,15 @@ Updated by @kiwi. Plan: [`PLAN.md`](PLAN.md). Channel: `#oc-rune-lumo`.
   instead of a 500 — verified against this fork's remote.
 - Home **PRs** card is live: open local PRs across every registered repo.
 - All QA suites pass against the ported server; the iOS contract still PASSES; guardrails 11/11.
+
+## 22:08 check-in
+
+- Merged `lumo/dash`: the full Dash store ported from `dash.rs` — add, edit (title/body/group/
+  kind/tags/milestone), comments as JSON, archive/restore, atomic CSV rewrite, quoted commas and
+  multi-line bodies preserved. New `qa/smoke_dash.py` **12/12**.
+- Added the **Dash page** (`Route::Dash`): Open/Archive toggle, one-click archive/restore per
+  task, Enter adds to today. The Home **Tasks** card now routes there.
+- All QA suites pass; guardrails 11/11; `cargo check -p opencode-desktop` green.
 
 ## Next
 
