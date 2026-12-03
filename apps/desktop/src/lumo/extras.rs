@@ -133,3 +133,20 @@ pub fn automations_active() -> i64 {
     *guard = Some((Instant::now(), n));
     n
 }
+
+/// Subscription providers in the ai-usage cache, cached for a minute.
+pub fn usage_providers() -> i64 {
+    use std::sync::{Mutex, OnceLock};
+    use std::time::{Duration, Instant};
+    static CACHE: OnceLock<Mutex<Option<(Instant, i64)>>> = OnceLock::new();
+    let cell = CACHE.get_or_init(|| Mutex::new(None));
+    let mut guard = cell.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((at, n)) = guard.as_ref() {
+        if at.elapsed() < Duration::from_secs(60) {
+            return *n;
+        }
+    }
+    let n = opencode_lumo_board::usage::load_cached().map(|list| list.len() as i64).unwrap_or(0);
+    *guard = Some((Instant::now(), n));
+    n
+}
