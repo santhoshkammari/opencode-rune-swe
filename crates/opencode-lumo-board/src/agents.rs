@@ -99,7 +99,11 @@ pub fn messages(session: &str) -> Response {
 
 /// `POST /api/sessions/{id}/prompt {text}`: mid-turn the follow-up setting decides steer or queue.
 pub fn prompt(session: &str, req: &Request) -> Result<Response, Response> {
-    let prompt = opencode_kit::prompt::Prompt { text: req.required("text")?, delivery: Some(follow_up()), ..Default::default() };
+    let delivery = match follow_up() {
+        crate::turn::Delivery::Queue => opencode_kit::model::Delivery::Queue,
+        crate::turn::Delivery::Steer => opencode_kit::model::Delivery::Steer,
+    };
+    let prompt = opencode_kit::prompt::Prompt { text: req.required("text")?, delivery: Some(delivery), ..Default::default() };
     server().send(session, &prompt).map_err(err)?;
     Ok(Response::done())
 }
@@ -145,14 +149,14 @@ pub fn catalog() -> Response {
 
 /// Settings › Follow-up behaviour: `steer` (default) or `queue`, kept in `board.db` under the
 /// same key the turn engine reads (`turn::FOLLOW_UP_KEY`).
-pub fn follow_up() -> opencode_kit::model::Delivery {
+pub fn follow_up() -> crate::turn::Delivery {
     crate::turn::follow_up()
 }
 
-pub fn follow_up_of(value: Option<&str>) -> opencode_kit::model::Delivery {
+pub fn follow_up_of(value: Option<&str>) -> crate::turn::Delivery {
     match value.map(str::trim) {
-        Some("queue") => opencode_kit::model::Delivery::Queue,
-        _ => opencode_kit::model::Delivery::Steer,
+        Some("queue") => crate::turn::Delivery::Queue,
+        _ => crate::turn::Delivery::Steer,
     }
 }
 
