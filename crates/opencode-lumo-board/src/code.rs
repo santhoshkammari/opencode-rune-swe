@@ -64,13 +64,144 @@ pub fn remove_repo(req: &Request) -> Result<Response, Response> {
     Ok(Response::ok(json!({ "ok": true })))
 }
 
-/// Read-only git routes not ported yet: an empty list keeps the phone's contract working while
-/// `docs/lumo/PLAN.md` §1.2 (Code) is still pending.
-pub fn empty_list() -> Response {
-    Response::ok(json!([]))
+/// The `repo` parameter, only when it is one of the registered repos.
+fn repo(req: &Request) -> Result<std::path::PathBuf, Response> {
+    let wanted = std::path::PathBuf::from(req.required("repo")?);
+    repo_paths().into_iter().map(std::path::PathBuf::from).find(|r| *r == wanted).ok_or_else(|| Response::error(404, "not one of Lumo's repos"))
 }
 
-/// `GET /api/github`: local PRs and issues not ported yet.
+/// The `tree` parameter, only when it is `repo` or one of its worktrees.
+fn tree(req: &Request) -> Result<std::path::PathBuf, Response> {
+    let repo = repo(req)?;
+    let Some(wanted) = req.param("tree").filter(|t| !t.is_empty()).map(std::path::PathBuf::from) else { return Ok(repo) };
+    if wanted == repo {
+        return Ok(repo);
+    }
+    crate::git::worktrees(&repo)
+        .map_err(|e| Response::error(500, e))?
+        .into_iter()
+        .map(|w| w.path)
+        .find(|p| *p == wanted)
+        .ok_or_else(|| Response::error(404, "not a worktree of that repo"))
+}
+
+fn fail(e: String) -> Response {
+    Response::error(500, e)
+}
+
+pub fn worktrees(req: &Request) -> Result<Response, Response> {
+    let trees = crate::git::worktrees(&repo(req)?).map_err(fail)?;
+    let list: Vec<Value> = trees
+        .iter()
+        .filter(|w| !w.bare)
+        .map(|w| json!({ "path": w.path.display().to_string(), "branch": w.branch, "head": w.head, "dirty": w.dirty }))
+        .collect();
+    Ok(Response::ok(json!(list)))
+}
+
+pub fn branches(req: &Request) -> Result<Response, Response> {
+    Ok(Response::ok(json!(crate::git::branches(&repo(req)?).map_err(fail)?)))
+}
+
+pub fn changes(req: &Request) -> Result<Response, Response> {
+    let list: Vec<Value> = crate::git::changes(&tree(req)?)
+        .map_err(fail)?
+        .iter()
+        .map(|c| json!({ "path": c.path, "staged": c.staged, "unstaged": c.unstaged, "code": c.code }))
+        .collect();
+    Ok(Response::ok(json!(list)))
+}
+
+pub fn files(req: &Request) -> Result<Response, Response> {
+    let tree = tree(req)?;
+    let dir = req.param("path").unwrap_or_default().trim_matches('/').to_string();
+    let prefix = if dir.is_empty() { String::new() } else { format!("{dir}/") };
+    let mut dirs = std::collections::BTreeSet::new();
+    let mut files = Vec::new();
+    for f in crate::git::files(&tree) {
+        let Some(rest) = f.strip_prefix(&prefix) else { continue };
+        match rest.split_once('/') {
+            Some((d, _)) => {
+                dirs.insert(d.to_string());
+            }
+            None => files.push(rest.to_string()),
+        }
+    }
+    files.sort_by_key(|f| f.to_lowercase());
+    let join = |n: &str| format!("{prefix}{n}");
+    let list: Vec<Value> = dirs
+        .iter()
+        .map(|d| json!({ "name": d, "path": join(d), "dir": true }))
+        .chain(files.iter().map(|f| json!({ "name": f, "path": join(f), "dir": false })))
+        .collect();
+    Ok(Response::ok(json!(list)))
+}
+
+pub fn file(req: &Request) -> Result<Response, Response> {
+    let tree = tree(req)?;
+    let path = req.required("path")?;
+    let rel = std::path::Path::new(&path);
+    if !crate::git::files(&tree).contains(&path) || rel.is_absolute() || path.split('/').any(|p| p == "..") {
+        return Err(Response::error(404, "not a file in this tree"));
+    }
+    let bytes = std::fs::read(tree.join(&path)).map_err(|e| fail(e.to_string()))?;
+    let size = bytes.len();
+    let binary = bytes.iter().take(8000).any(|b| *b == 0);
+    const MAX: usize = 400_000;
+    let text = if binary { String::new() } else { String::from_utf8_lossy(&bytes[..size.min(MAX)]).into_owned() };
+    Ok(Response::ok(json!({ "path": path, "abs": tree.join(&path).to_string_lossy(), "text": text, "binary": binary, "truncated": size > MAX, "size": size })))
+}
+
+pub fn diff(req: &Request) -> Result<Response, Response> {
+    let tree = tree(req)?;
+    let path = req.required("path")?;
+    let change = crate::git::changes(&tree).map_err(fail)?.into_iter().find(|c| c.path == path).ok_or_else(|| Response::error(404, "no change at that path"))?;
+    Ok(Response::ok(json!({ "patch": crate::git::file_patch(&tree, &change) })))
+}
+
+pub fn commits(req: &Request) -> Result<Response, Response> {
+    let list: Vec<Value> = crate::git::log(&tree(req)?, 200)
+        .map_err(fail)?
+        .iter()
+        .map(|c| json!({ "sha": c.sha, "subject": c.subject, "author": c.author, "when": c.when }))
+        .collect();
+    Ok(Response::ok(json!(list)))
+}
+
+pub fn commit_patch(req: &Request) -> Result<Response, Response> {
+    let tree = tree(req)?;
+    let sha = req.required("sha")?;
+    if !(4..=64).contains(&sha.len()) || !sha.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(Response::error(400, "sha must be a hex commit id"));
+    }
+    Ok(Response::ok(json!({ "patch": crate::git::show(&tree, &sha) })))
+}
+
+pub fn stage(req: &Request, on: bool) -> Result<Response, Response> {
+    let tree = tree(req)?;
+    let path = req.required("path")?;
+    if on {
+        crate::git::stage(&tree, &path).map_err(fail)?;
+    } else {
+        crate::git::unstage(&tree, &path).map_err(fail)?;
+    }
+    Ok(Response::done())
+}
+
+pub fn commit(req: &Request) -> Result<Response, Response> {
+    crate::git::commit(&tree(req)?, &req.required("message")?).map_err(fail)?;
+    Ok(Response::done())
+}
+
+pub fn pull(req: &Request) -> Result<Response, Response> {
+    Ok(Response::ok(json!({ "output": crate::git::pull(&tree(req)?).map_err(fail)? })))
+}
+
+pub fn push(req: &Request) -> Result<Response, Response> {
+    Ok(Response::ok(json!({ "output": crate::git::push(&tree(req)?).map_err(fail)? })))
+}
+
+/// `GET /api/github`: GitHub PRs and issues are the next slice; the phone shows an empty list.
 pub fn github_empty() -> Response {
     Response::ok(json!({ "prs": [], "issues": [] }))
 }

@@ -10,6 +10,7 @@
 pub mod agents;
 pub mod code;
 pub mod dirs;
+pub mod git;
 pub mod locks;
 pub mod mentions;
 pub mod schema;
