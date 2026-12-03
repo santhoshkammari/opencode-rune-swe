@@ -134,7 +134,7 @@ fn agent() -> &'static ureq::Agent {
     AGENT.get_or_init(|| {
         // A local server: no proxy (an HTTP_PROXY set for the web must not take this call), no
         // redirects, and error statuses read rather than thrown so the body explains them.
-        ureq::Agent::config_builder().http_status_as_error(false).max_redirects(0).proxy(None).build().into()
+        net_trust::agent_config().http_status_as_error(false).max_redirects(0).proxy(None).build().into()
     })
 }
 

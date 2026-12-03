@@ -3768,6 +3768,7 @@ dependencies = [
 name = "opencode-lumo-board"
 version = "0.0.1"
 dependencies = [
+ "net-trust",
  "rusqlite",
  "serde_json",
  "ureq",
