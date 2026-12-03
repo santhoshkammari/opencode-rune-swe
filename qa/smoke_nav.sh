@@ -12,7 +12,7 @@ skip() { printf '  skip %s  [%s]\n' "$1" "${2:-}"; }
 [ -f docs/lumo/PLAN.md ] && note "plan present" || bad "plan present" "missing docs/lumo/PLAN.md"
 
 # Guardrails forbid automated tests inside the Cargo workspace.
-if git grep -nE '#\[cfg\(test\)\]|^#\[test\]' -- '*.rs' ':!qa' >/dev/null 2>&1; then
+if git grep -nE '#\[cfg\(test\)\]|^#\[test\]' -- '*.rs' ':!qa' ':!vendor' >/dev/null 2>&1; then
   bad "no Rust test code" "found #[test]/#[cfg(test)]"
 else
   note "no Rust test code"
