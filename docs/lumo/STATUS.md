@@ -34,6 +34,8 @@ Updated by @kiwi. Plan: [`PLAN.md`](PLAN.md). Channel: `#oc-rune-lumo`.
 | Dash | `lumo/dash` | **merged**: full task store (add/edit/comment/archive/restore) + Dash page |
 | Media | `lumo/media` | **merged**: `/api/open` (image/pdf/text/folder, home+tmp containment) and `/api/uploads` |
 | Automations | `lumo/automations` | **merged**: list, pause/resume/delete, create-by-asking-kiwi |
+| Notify | `lumo/notify` | **merged**: `/api/notify` mention/DM/automation feed |
+| Fuel | `lumo/fuel` | **merged**: `/api/fuel` tokens, calls, cost and per-model breakdown |
 
 ## What works today
 
@@ -116,6 +118,18 @@ Updated by @kiwi. Plan: [`PLAN.md`](PLAN.md). Channel: `#oc-rune-lumo`.
   pause/resume/delete through the local service; create asks kiwi in its DM exactly as the phone
   does. Verified live — it returns the hourly `lumo-port-hourly` automation.
 - `qa/run.sh` on the ported server: **board, agents, code, media, dash, nav all PASS**.
+- Guardrails 11/11; `cargo check -p opencode-desktop` green.
+
+## 00:08 check-in
+
+- Merged `lumo/notify`: `/api/notify?since=` returns mentions, DMs, channel posts and automation
+  runs in one call, newest last; verified with a synthetic mention (`m900`) and an empty
+  default poll.
+- Merged `lumo/fuel`: tokens, output, calls, cost, sessions, prompts, per-model and per-hour —
+  read-only from OpenCode's DB. Live numbers: **88,344,596 tokens / 784 calls / 14 sessions** in
+  24 h, deepseek-v4.1-flash 87.7M and hy4-flash 688K.
+- Home cards now live: **Fuel** (compact 24 h tokens) and **Automations** (active count), both
+  cached for a minute so the grid never scans the DB per frame.
 - Guardrails 11/11; `cargo check -p opencode-desktop` green.
 
 ## Next
