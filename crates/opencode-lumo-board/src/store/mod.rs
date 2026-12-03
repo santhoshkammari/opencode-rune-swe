@@ -3,7 +3,7 @@
 
 mod write;
 
-pub use write::{clear_channel, create_channel, delete_agent, delete_channel, open_dm, post, post_at, post_meta_at, save_agent};
+pub use write::{channel_slug, clear_channel, create_channel, delete_agent, delete_channel, open_dm, post, post_at, post_meta_at, save_agent};
 
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};

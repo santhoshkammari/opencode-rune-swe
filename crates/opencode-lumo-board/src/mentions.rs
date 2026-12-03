@@ -1,6 +1,9 @@
 //! `@handle` parsing and who a message wakes — copied from Lumo's `work.rs` so the board behaves
 //! exactly as the desktop and phone expect.
 
+/// Tags that wake every agent in the channel instead of naming one.
+pub const GROUP_MENTIONS: [&str; 3] = ["all", "agents", "here"];
+
 /// `@handle` names in `body`, in order, without repeats. A name inside backticks or a fenced block
 /// is text: discussing an agent never wakes it. `/handle` stays accepted for older messages.
 pub fn mentions(body: &str) -> Vec<String> {
@@ -55,7 +58,7 @@ pub fn mentions(body: &str) -> Vec<String> {
 /// anybody.
 pub fn addressed(agents: &[&str], dm: Option<&str>, body: &str) -> Vec<String> {
     let names = mentions(body);
-    if names.iter().any(|n| matches!(n.as_str(), "all" | "agents" | "here")) {
+    if names.iter().any(|n| GROUP_MENTIONS.contains(&n.as_str())) {
         return agents.iter().map(|a| a.to_string()).collect();
     }
     let mut out: Vec<String> = names.iter().filter(|n| agents.contains(&n.as_str())).cloned().collect();
