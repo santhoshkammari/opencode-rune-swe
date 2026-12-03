@@ -4,7 +4,6 @@
 
 use std::io::Read;
 use std::path::PathBuf;
-use std::sync::OnceLock;
 
 use serde_json::{Value, json};
 
@@ -16,6 +15,7 @@ pub const DEFAULT_SERVER: &str = "http://127.0.0.1:4096";
 pub struct Client {
     base: String,
     auth: Option<String>,
+    agent: ureq::Agent,
 }
 
 impl Client {
@@ -37,7 +37,11 @@ impl Client {
 
     pub fn new(base: &str, password: Option<&str>) -> Client {
         let auth = password.map(|p| format!("Basic {}", base64(format!("opencode:{p}").as_bytes())));
-        Client { base: base.trim_end_matches('/').to_string(), auth }
+        let base = base.trim_end_matches('/').to_string();
+        // A local `http://` server has no TLS; a remote one trusts the system store, as every
+        // other request in the app does.
+        let agent = net_trust::agent_config_for(&base).http_status_as_error(false).max_redirects(0).proxy(None).build().into();
+        Client { base, auth, agent }
     }
 
     /// Session is mid-execution: busy since it last went idle.
@@ -109,7 +113,7 @@ impl Client {
         let url = format!("{}{path}", self.base);
         let resp = match (method, body) {
             ("POST", Some(body)) => {
-                let mut req = agent().post(&url);
+                let mut req = self.agent.post(&url);
                 if let Some(auth) = &self.auth {
                     req = req.header("Authorization", auth);
                 }
@@ -119,7 +123,7 @@ impl Client {
                     .map_err(|e| e.to_string());
             }
             _ => {
-                let mut req = agent().get(&url);
+                let mut req = self.agent.get(&url);
                 if let Some(auth) = &self.auth {
                     req = req.header("Authorization", auth);
                 }
@@ -129,16 +133,6 @@ impl Client {
         Ok(resp)
     }
 }
-
-fn agent() -> &'static ureq::Agent {
-    AGENT.get_or_init(|| {
-        // A local server: no proxy (an HTTP_PROXY set for the web must not take this call), no
-        // redirects, and error statuses read rather than thrown so the body explains them.
-        ureq::Agent::config_builder().http_status_as_error(false).max_redirects(0).proxy(None).build().into()
-    })
-}
-
-static AGENT: OnceLock<ureq::Agent> = OnceLock::new();
 
 fn read_json(resp: &mut ureq::http::Response<ureq::Body>) -> Result<Value, String> {
     let status = resp.status().as_u16();
