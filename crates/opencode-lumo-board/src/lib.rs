@@ -13,6 +13,7 @@ pub mod dash;
 pub mod dirs;
 pub mod git;
 pub mod locks;
+pub mod media;
 pub mod mentions;
 pub mod prs;
 pub mod remote;
