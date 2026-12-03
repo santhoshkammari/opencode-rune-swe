@@ -7,6 +7,8 @@
 
 #![cfg(not(target_arch = "wasm32"))]
 
+pub mod extras;
+
 use std::sync::{Mutex, Once, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -63,6 +65,9 @@ pub struct Snapshot {
     pub agents: i64,
     pub working: i64,
     pub channels_list: Vec<(i64, String, i64, bool)>,
+    pub tasks_today: i64,
+    pub tasks_open: i64,
+    pub skills: i64,
     pub error: Option<String>,
 }
 
@@ -100,6 +105,9 @@ fn read() -> Snapshot {
         agents: agents.len() as i64,
         working: agents.iter().filter(|m| working(&m.handle)).count() as i64,
         channels_list: board.channels.iter().map(|c| (c.id, c.name.clone(), c.unread, c.dm)).collect(),
+        tasks_today: extras::tasks_today(),
+        tasks_open: extras::tasks_open(),
+        skills: extras::skills(),
         error: None,
     }
 }
