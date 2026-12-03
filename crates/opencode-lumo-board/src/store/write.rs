@@ -16,7 +16,17 @@ pub fn post(channel: i64, author: &str, body: &str) -> Result<i64, String> {
 
 /// [`post`] with the message's `meta` JSON, like `{"woken":["fix"]}` for a dispatch.
 pub fn post_meta(channel: i64, author: &str, body: &str, meta: &str) -> Result<i64, String> {
-    let mut c = connect(&board_db())?;
+    post_meta_at(&board_db(), channel, author, body, meta)
+}
+
+/// [`post_meta`] against an explicit board, for a turn engine that was handed its database.
+pub fn post_at(db: &std::path::Path, channel: i64, author: &str, body: &str) -> Result<i64, String> {
+    post_meta_at(db, channel, author, body, "{}")
+}
+
+/// [`post_meta`] against an explicit board, for a turn engine that was handed its database.
+pub fn post_meta_at(db: &std::path::Path, channel: i64, author: &str, body: &str, meta: &str) -> Result<i64, String> {
+    let mut c = connect(db)?;
     let c = c.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(|e| e.to_string())?;
     let next: i64 = c
         .query_row(

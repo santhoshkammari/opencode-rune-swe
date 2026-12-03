@@ -4,7 +4,7 @@
 use serde_json::{Value, json};
 
 use crate::store::{self, Member};
-use crate::HUMAN;
+use crate::{HUMAN, locks, turn};
 
 use super::http::{Request, Response};
 
@@ -14,12 +14,13 @@ pub fn channels() -> Response {
     if let Some(e) = board.error {
         return Response::error(500, e);
     }
-    // TODO(lumo-port): fold live turn state in once the turn engine lands. Until then no agent is
-    // reported as working, which is what a sleeping board looks like.
     let list: Vec<Value> = board
         .channels
         .iter()
-        .map(|c| json!({ "id": c.id, "name": c.name, "topic": c.topic, "dm": c.dm, "unread": c.unread, "working": false }))
+        .map(|c| {
+            let working = board.members.iter().any(|m| m.kind == "agent" && locks::turn_busy(&m.handle, c.id));
+            json!({ "id": c.id, "name": c.name, "topic": c.topic, "dm": c.dm, "unread": c.unread, "working": working })
+        })
         .collect();
     Response::ok(json!(list))
 }
@@ -47,15 +48,37 @@ pub fn messages(channel: i64) -> Response {
     Response::ok(json!(list))
 }
 
-/// Post as the human. Waking the addressed agents needs the turn engine; until it lands the
-/// message is stored and the board lists it (the desktop app still drives its own turns).
+/// Post as the human, then wake the agents the message addresses: the same chain as the desktop
+/// composer. Agents mid-turn get the message in that turn (steer or queue); the rest start one.
 pub fn send(channel: i64, req: &Request) -> Result<Response, Response> {
     let body = req.required("body")?.trim().to_string();
     if body == "/clear" {
         return Ok(clear(channel));
     }
+    let board = store::load_board(None);
+    let Some(ch) = board.channels.iter().find(|c| c.id == channel).cloned() else {
+        return Err(Response::error(404, "no such channel"));
+    };
     let id = store::post(channel, HUMAN, &body).map_err(|e| Response::error(500, e))?;
+    let deps = turn::TurnDeps::production();
+    let fresh: Vec<String> = turn::targets(&board, &ch, &body)
+        .into_iter()
+        .filter(|handle| !turn::deliver_live(handle, channel, id, &body, &deps))
+        .collect();
+    turn::start_turns(&fresh, channel, &deps);
     Ok(Response::ok(json!({ "id": id })))
+}
+
+/// `GET /api/channels/:id/working`: the agents answering in that channel right now.
+pub fn working(channel: i64) -> Response {
+    let board = store::load_board(None);
+    let list: Vec<Value> = board
+        .members
+        .iter()
+        .filter(|m| m.kind == "agent" && locks::turn_busy(&m.handle, channel))
+        .map(|m| json!({ "handle": m.handle, "display": m.display }))
+        .collect();
+    Response::ok(json!(list))
 }
 
 pub fn clear(channel: i64) -> Response {
@@ -129,12 +152,17 @@ pub fn counts() -> Response {
     let unread: i64 = board.channels.iter().map(|c| c.unread).sum();
     let agents = board.members.iter().filter(|m| m.kind == "agent").count();
     let dms = board.channels.iter().filter(|c| c.dm).count();
+    let working = board
+        .members
+        .iter()
+        .filter(|m| m.kind == "agent" && board.channels.iter().any(|c| locks::turn_busy(&m.handle, c.id)))
+        .count();
     Response::ok(json!({
         "unread": unread,
         "channels": board.channels.iter().filter(|c| !c.dm).count(),
         "dms": dms,
         "agents": agents,
-        "working": 0,
+        "working": working,
         "mentions": 0,
     }))
 }

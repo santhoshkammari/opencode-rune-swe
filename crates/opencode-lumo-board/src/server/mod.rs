@@ -40,7 +40,7 @@ fn route(req: &Request) -> Result<Response, Response> {
         ("POST", ["api", "channels", c, "messages"]) => routes::send(id(c)?, req)?,
         ("POST", ["api", "channels", c, "clear"]) => routes::clear(id(c)?),
         ("POST", ["api", "channels", c, "delete"]) => routes::delete_channel(id(c)?),
-        ("GET", ["api", "channels", _c, "working"]) => Response::ok(serde_json::json!([])),
+        ("GET", ["api", "channels", _c, "working"]) => routes::working(id(_c)?),
         ("GET", ["api", "members"]) => routes::members(),
         ("POST", ["api", "members"]) => routes::save_agent(req)?,
         ("POST", ["api", "members", h, "delete"]) => routes::delete_agent(h),
