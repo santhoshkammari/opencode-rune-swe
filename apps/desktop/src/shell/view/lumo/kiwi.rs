@@ -1,9 +1,33 @@
+//! Kiwi's DM (`docs/lumo/PLAN.md` §1.3): the default helper's channel, in the same transcript
+//! the Channels page uses. It becomes the normal session view when the board turns are wired to
+//! OpenCode sessions; the messages are real already.
+
 use opencode_i18n::t;
 use opencode_ui::palette::Pal;
-use rune::El;
+use rune::{El, col, text};
 
-/// Kiwi's DM (`docs/lumo/PLAN.md` §1.3): the board opens `dm-kiwi` in the normal session view;
-/// until then this page names it.
+use crate::view::UI_SMALL;
+
+use super::transcript;
+
 pub(crate) fn kiwi(p: &Pal) -> El {
-    super::placeholder("lumo-kiwi", t!("rune.lumo.kiwi.title"), t!("rune.lumo.kiwi.description"), p)
+    let snap = crate::lumo::snapshot();
+    let Some((id, _, unread, _)) = snap.channels_list.iter().find(|c| c.1 == "dm-kiwi") else {
+        return col()
+            .key("lumo-kiwi")
+            .w_full()
+            .h_full()
+            .center()
+            .child(text(t!("rune.lumo.kiwi.description")).font(UI_SMALL).color(p.faint));
+    };
+    let subtitle = if *unread > 0 { format!("{unread} {}", t!("rune.lumo.card.unread")) } else { t!("rune.lumo.kiwi.description").to_string() };
+    col()
+        .key("lumo-kiwi")
+        .w_full()
+        .h_full()
+        .min_h(0.0)
+        .px(24.0)
+        .pt(24.0)
+        .pb(24.0)
+        .child(transcript::transcript(p, *id, "Kiwi", &subtitle))
 }

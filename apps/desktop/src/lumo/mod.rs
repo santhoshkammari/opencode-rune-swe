@@ -52,6 +52,7 @@ pub struct Snapshot {
     pub dms: i64,
     pub agents: i64,
     pub working: i64,
+    pub channels_list: Vec<(i64, String, i64, bool)>,
     pub error: Option<String>,
 }
 
@@ -88,6 +89,7 @@ fn read() -> Snapshot {
         dms: board.channels.iter().filter(|c| c.dm).count() as i64,
         agents: agents.len() as i64,
         working: agents.iter().filter(|m| working(&m.handle)).count() as i64,
+        channels_list: board.channels.iter().map(|c| (c.id, c.name.clone(), c.unread, c.dm)).collect(),
         error: None,
     }
 }
