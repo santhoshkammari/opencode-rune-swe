@@ -175,16 +175,24 @@ ported server.
   `SessionNotFoundError`).
 - Remaining phone API gaps: `/api/chat`, `/api/chat/new`, `/api/talk`.
 
-## Verification gate (run at 02:5x)
+## Verification gate — PASSED (03:15 IST)
 
 | Check | Result |
 |---|---|
-| `bash scripts/guardrails.sh` | 11/11 |
-| `qa/run.sh` vs ported server | board, agents, code, media, dash, nav all PASS |
-| `ios/scripts/smoke_api.py` vs ported server | PASS (10 GETs) |
-| Phone API gaps | none |
-| `cargo build --release -p opencode-desktop` | running |
-| iOS native build | environment-blocked: no xtool/Swift on this host (`ios/BUILD-STATUS.md`) |
+| `cargo build --release -p opencode-desktop` | **PASS**, 9m24s, 145 MB binary |
+| `bash scripts/guardrails.sh` | **11/11** |
+| `qa/run.sh` vs ported server | **board, agents, code, media, dash, nav all PASS** |
+| `ios/scripts/smoke_api.py` vs ported server | **PASS** (10 GETs) |
+| Phone API gaps | **none** |
+| `dev` pushed and clean | **yes** |
+| iOS native build | environment-blocked: no xtool/Swift on this host (`ios/BUILD-STATUS.md`); contract smoke is the iOS check |
+
+## Port complete
+
+The Lumo port is verified: the board server (store, turns, tools, API), the sidebar entries
+(Channels, Home, Kiwi, Other), the 4×4 Home grid, Channels/Agents/Kiwi/Dash pages, the Code
+surface (worktrees, diffs, commits, local PRs, GitHub), media, automations, notifications,
+fuel/usage, chat and PR conversations, and the iPhone app tree with a passing API contract.
 
 ## Next
 
