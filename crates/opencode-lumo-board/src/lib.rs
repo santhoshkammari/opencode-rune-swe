@@ -8,6 +8,7 @@
 //! so the port is a drop-in: no migration, the phone keeps working.
 
 pub mod agents;
+pub mod automations;
 pub mod code;
 pub mod dash;
 pub mod dirs;
