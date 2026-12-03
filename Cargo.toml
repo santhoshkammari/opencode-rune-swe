@@ -46,6 +46,7 @@ members = [
     "crates/opencode-code-view",
     "crates/opencode-i18n",
     "crates/opencode-kernel",
+    "crates/opencode-lumo-board",
     "crates/opencode-kit",
     "crates/opencode-platform",
     "crates/opencode-plugin-runtime",
