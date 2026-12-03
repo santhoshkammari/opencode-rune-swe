@@ -36,6 +36,8 @@ Updated by @kiwi. Plan: [`PLAN.md`](PLAN.md). Channel: `#oc-rune-lumo`.
 | Automations | `lumo/automations` | **merged**: list, pause/resume/delete, create-by-asking-kiwi |
 | Notify | `lumo/notify` | **merged**: `/api/notify` mention/DM/automation feed |
 | Fuel | `lumo/fuel` | **merged**: `/api/fuel` tokens, calls, cost and per-model breakdown |
+| Usage | `lumo/usage` | **merged**: ai-usage cache reader and `/api/usage` |
+| Follow-up | `dev` | **merged**: `/api/settings/follow-up`, applied to every session prompt |
 
 ## What works today
 
@@ -131,6 +133,22 @@ Updated by @kiwi. Plan: [`PLAN.md`](PLAN.md). Channel: `#oc-rune-lumo`.
 - Home cards now live: **Fuel** (compact 24 h tokens) and **Automations** (active count), both
   cached for a minute so the grid never scans the DB per frame.
 - Guardrails 11/11; `cargo check -p opencode-desktop` green.
+
+## 01:08 check-in
+
+- Merged `lumo/usage`: the `ai-usage` cache reader (`~/.cache/ai-usage/cache.json`), window
+  parsing including Claude's derived 5 h reset, and a background refresh that never blocks the
+  request. Verified with a synthetic cache: `5h` reset derived, `7d` 63 % with its own reset.
+  `/api/usage` answers a clear error when no cache exists (this host has none).
+- Home **Usage** card is live: provider count from the cache.
+- `/api/settings/follow-up` added and now **applied to every session prompt** (steer/queue),
+  stored in `board.db`; verified GET steer → POST queue → GET queue.
+- Guardrails 11/11; `cargo check -p opencode-desktop` green.
+
+### Known API gaps (phone)
+
+`/api/rewrite`, `/api/chat`, `/api/chat/new`, `/api/talk`, `/api/repos/discover`, and the
+session `read`/`unread`/`archive` actions. Next slices.
 
 ## Next
 
