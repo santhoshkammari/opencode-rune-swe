@@ -9,6 +9,7 @@ license.workspace = true
 serde_json.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+opencode-kit = { path = "../opencode-kit" }
 rusqlite = { version = "0.41", default-features = false, features = ["bundled"] }
 net-trust = { path = "../net-trust" }
 ureq.workspace = true

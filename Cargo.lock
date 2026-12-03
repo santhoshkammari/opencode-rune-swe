@@ -3769,6 +3769,7 @@ name = "opencode-lumo-board"
 version = "0.0.1"
 dependencies = [
  "net-trust",
+ "opencode-kit",
  "rusqlite",
  "serde_json",
  "ureq",
