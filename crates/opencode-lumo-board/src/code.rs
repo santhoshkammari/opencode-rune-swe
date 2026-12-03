@@ -201,7 +201,103 @@ pub fn push(req: &Request) -> Result<Response, Response> {
     Ok(Response::ok(json!({ "output": crate::git::push(&tree(req)?).map_err(fail)? })))
 }
 
-/// `GET /api/github`: GitHub PRs and issues are the next slice; the phone shows an empty list.
-pub fn github_empty() -> Response {
-    Response::ok(json!({ "prs": [], "issues": [] }))
+fn pr_json(p: &crate::prs::LocalPr) -> Value {
+    json!({ "id": p.id, "status": p.status.label(), "source": p.source, "target": p.target, "title": p.title })
+}
+
+fn find_pr(repo: &std::path::Path, id: u32) -> Result<crate::prs::LocalPr, Response> {
+    crate::prs::load(repo).into_iter().find(|p| p.id == id).ok_or_else(|| Response::error(404, "no such PR"))
+}
+
+pub fn prs(req: &Request) -> Result<Response, Response> {
+    let list: Vec<Value> = crate::prs::load(&repo(req)?).iter().rev().map(pr_json).collect();
+    Ok(Response::ok(json!(list)))
+}
+
+pub fn create_pr(req: &Request) -> Result<Response, Response> {
+    let repo = repo(req)?;
+    let source = req.required("source")?;
+    let title = req.param("title").filter(|t| !t.trim().is_empty()).unwrap_or_else(|| source.clone());
+    let pr = crate::prs::create(&repo, &source, &req.required("target")?, &title).map_err(fail)?;
+    Ok(Response::ok(pr_json(&pr)))
+}
+
+pub fn pr_diff(req: &Request, id: u32) -> Result<Response, Response> {
+    let repo = repo(req)?;
+    let pr = find_pr(&repo, id)?;
+    Ok(Response::ok(json!({
+        "patch": crate::git::range_patch(&repo, &pr.target, &pr.source),
+        "stat": crate::git::diff_stat(&repo, &pr.target, &pr.source),
+    })))
+}
+
+pub fn merge_pr(req: &Request, id: u32) -> Result<Response, Response> {
+    crate::prs::merge(&repo(req)?, id).map_err(fail)?;
+    Ok(Response::done())
+}
+
+pub fn pr_status(req: &Request, id: u32) -> Result<Response, Response> {
+    let status = match req.required("status")?.as_str() {
+        "open" => crate::prs::Status::Open,
+        "closed" => crate::prs::Status::Closed,
+        _ => return Err(Response::error(400, "status is open or closed; merge with /merge")),
+    };
+    crate::prs::set_status(&repo(req)?, id, status).map_err(fail)?;
+    Ok(Response::done())
+}
+
+pub fn create_branch(req: &Request) -> Result<Response, Response> {
+    let repo = repo(req)?;
+    let name = req.required("name")?;
+    crate::git::create_branch(&repo, &name, &req.param("from").unwrap_or_default()).map_err(fail)?;
+    Ok(Response::done())
+}
+
+fn items_json(items: &[crate::remote::Remote]) -> Value {
+    json!(items.iter().map(|r| json!({ "number": r.number, "title": r.title, "state": r.state, "author": r.author, "body": r.body, "url": r.url, "head": r.head, "base": r.base })).collect::<Vec<_>>())
+}
+
+/// `GET /api/github`: the repo's GitHub PRs and issues.
+pub fn github(req: &Request) -> Result<Response, Response> {
+    let sync = crate::remote::sync(&repo(req)?);
+    Ok(Response::ok(json!({ "github": sync.github, "prs": items_json(&sync.prs), "issues": items_json(&sync.issues), "error": sync.error })))
+}
+
+fn slug(req: &Request) -> Result<String, Response> {
+    crate::remote::github_of(&repo(req)?).ok_or_else(|| Response::error(404, "repo has no GitHub remote"))
+}
+
+fn gh_kind(kind: &str) -> Result<&'static str, Response> {
+    match kind {
+        "pr" => Ok("pr"),
+        "issue" => Ok("issue"),
+        _ => Err(Response::error(400, "kind is pr or issue")),
+    }
+}
+
+pub fn github_diff(req: &Request, n: u32) -> Result<Response, Response> {
+    Ok(Response::ok(json!({ "patch": crate::remote::pr_diff(&slug(req)?, n).map_err(fail)? })))
+}
+
+pub fn github_comments(req: &Request, kind: &str, n: u32) -> Result<Response, Response> {
+    let list: Vec<Value> = crate::remote::comments(&slug(req)?, gh_kind(kind)?, n).into_iter().map(|(author, body)| json!({ "author": author, "body": body })).collect();
+    Ok(Response::ok(json!(list)))
+}
+
+pub fn github_comment(req: &Request, kind: &str, n: u32) -> Result<Response, Response> {
+    crate::remote::comment(&slug(req)?, gh_kind(kind)?, n, &req.required("body")?).map_err(fail)?;
+    Ok(Response::done())
+}
+
+pub fn github_create_pr(req: &Request) -> Result<Response, Response> {
+    let repo = repo(req)?;
+    let head = req.required("head")?;
+    let title = req.param("title").filter(|t| !t.trim().is_empty()).unwrap_or_else(|| head.clone());
+    let out = crate::remote::create_pr(&repo, &slug(req)?, &head, &req.required("base")?, &title, &req.param("body").unwrap_or_default(), req.param("draft").as_deref() == Some("true")).map_err(fail)?;
+    Ok(Response::ok(json!({ "output": out })))
+}
+
+pub fn github_create_issue(req: &Request) -> Result<Response, Response> {
+    let out = crate::remote::create_issue(&repo(req)?, &slug(req)?, &req.required("title")?, &req.param("body").unwrap_or_default()).map_err(fail)?;
+    Ok(Response::ok(json!({ "output": out })))
 }

@@ -13,6 +13,8 @@ pub mod dirs;
 pub mod git;
 pub mod locks;
 pub mod mentions;
+pub mod prs;
+pub mod remote;
 pub mod schema;
 pub mod server;
 pub mod session;
