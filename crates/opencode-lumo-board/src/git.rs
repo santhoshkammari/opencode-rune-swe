@@ -186,3 +186,39 @@ pub fn pull(tree: &Path) -> Result<String, String> {
 pub fn push(tree: &Path) -> Result<String, String> {
     git(tree, &["push"])
 }
+
+/// Worktree that has `branch` checked out.
+pub fn worktree_for_branch(repo: &Path, branch: &str) -> Result<PathBuf, String> {
+    let porcelain = git(repo, &["worktree", "list", "--porcelain"])?;
+    parse_worktrees(&porcelain)
+        .into_iter()
+        .find(|wt| wt.branch.as_deref() == Some(branch))
+        .map(|wt| wt.path)
+        .ok_or_else(|| format!("{branch} is not checked out in any worktree"))
+}
+
+pub fn git_dir(repo: &Path) -> Result<PathBuf, String> {
+    Ok(PathBuf::from(git(repo, &["rev-parse", "--path-format=absolute", "--git-common-dir"])?.trim()))
+}
+
+pub fn merge_branch(tree: &Path, source: &str, message: &str) -> Result<(), String> {
+    git(tree, &["merge", "--no-ff", "-m", message, source]).map(|_| ())
+}
+
+/// `target...source` patch and stat, for a local PR.
+pub fn range_patch(repo: &Path, target: &str, source: &str) -> String {
+    git(repo, &["diff", &format!("{target}...{source}")]).unwrap_or_default()
+}
+
+pub fn diff_stat(repo: &Path, target: &str, source: &str) -> String {
+    git(repo, &["diff", "--stat", &format!("{target}...{source}")]).unwrap_or_default()
+}
+
+/// Creates `name` from `from` (or HEAD).
+pub fn create_branch(repo: &Path, name: &str, from: &str) -> Result<(), String> {
+    let mut args = vec!["branch", name];
+    if !from.is_empty() {
+        args.push(from);
+    }
+    git(repo, &args).map(|_| ())
+}
