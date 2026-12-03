@@ -205,3 +205,21 @@ pub fn push(req: &Request) -> Result<Response, Response> {
 pub fn github_empty() -> Response {
     Response::ok(json!({ "prs": [], "issues": [] }))
 }
+
+/// Repos, worktrees and changed files across every registered repo — what the Home grid shows.
+/// A repo whose git call fails contributes its worktree but no dirty count.
+pub fn summary() -> (i64, i64, i64) {
+    let repos = repo_paths();
+    let mut trees = 0;
+    let mut dirty = 0;
+    for repo in &repos {
+        let path = std::path::Path::new(repo);
+        if let Ok(list) = crate::git::worktrees(path) {
+            for wt in list.iter().filter(|w| !w.bare) {
+                trees += 1;
+                dirty += wt.dirty as i64;
+            }
+        }
+    }
+    (repos.len() as i64, trees, dirty)
+}

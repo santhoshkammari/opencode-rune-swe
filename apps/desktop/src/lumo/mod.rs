@@ -80,6 +80,9 @@ pub struct Snapshot {
     pub tasks_today: i64,
     pub tasks_open: i64,
     pub skills: i64,
+    pub repos: i64,
+    pub worktrees: i64,
+    pub dirty_files: i64,
     pub error: Option<String>,
 }
 
@@ -110,6 +113,7 @@ fn read() -> Snapshot {
         board.channels.iter().any(|c| opencode_lumo_board::locks::turn_busy(handle, c.id))
     };
     let agents = board.members.iter().filter(|m| m.kind == "agent").collect::<Vec<_>>();
+    let (repos, worktrees, dirty_files) = opencode_lumo_board::code::summary();
     let agents_list = agents
         .iter()
         .map(|m| AgentRow {
@@ -135,6 +139,9 @@ fn read() -> Snapshot {
         tasks_today: extras::tasks_today(),
         tasks_open: extras::tasks_open(),
         skills: extras::skills(),
+        repos,
+        worktrees,
+        dirty_files,
         error: None,
     }
 }

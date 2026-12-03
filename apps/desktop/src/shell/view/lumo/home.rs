@@ -24,7 +24,7 @@ struct Card {
     key: &'static str,
     label: &'static str,
     value: String,
-    hint: &'static str,
+    hint: String,
     go: Route,
 }
 
@@ -79,22 +79,22 @@ fn header(snap: &Snapshot, _s: &App, p: &Pal) -> El {
 fn cards(snap: &Snapshot, s: &App) -> Vec<Card> {
     let n = |v: i64| v.to_string();
     vec![
-        Card { key: "unread", label: t!("rune.lumo.card.unread"), value: n(snap.unread), hint: "Channels", go: Route::Channels },
-        Card { key: "channels", label: t!("rune.lumo.card.channels"), value: n(snap.channels), hint: "Channels", go: Route::Channels },
-        Card { key: "dms", label: t!("rune.lumo.card.dms"), value: n(snap.dms), hint: "Kiwi", go: Route::Kiwi },
-        Card { key: "agents", label: t!("rune.lumo.card.agents"), value: n(snap.agents), hint: "Agents", go: Route::Agents },
-        Card { key: "working", label: t!("rune.lumo.card.working"), value: n(snap.working), hint: "Channels", go: Route::Channels },
-        Card { key: "idle", label: t!("rune.lumo.card.idle"), value: n((snap.agents - snap.working).max(0)), hint: "Kiwi", go: Route::Kiwi },
-        Card { key: "sessions", label: t!("rune.lumo.card.sessions"), value: n(s.tabs.len() as i64), hint: "Other", go: Route::Home },
-        Card { key: "worktrees", label: t!("rune.lumo.card.worktrees"), value: "—".into(), hint: "Other", go: Route::Home },
-        Card { key: "prs", label: t!("rune.lumo.card.prs"), value: "—".into(), hint: "Other", go: Route::Home },
-        Card { key: "tasks", label: t!("rune.lumo.card.tasks"), value: format!("{} / {}", snap.tasks_today, snap.tasks_open), hint: "Dash", go: Route::Channels },
-        Card { key: "automations", label: t!("rune.lumo.card.automations"), value: "—".into(), hint: "Automations", go: Route::Automations },
-        Card { key: "usage", label: t!("rune.lumo.card.usage"), value: "—".into(), hint: "Other", go: Route::Home },
-        Card { key: "fuel", label: t!("rune.lumo.card.fuel"), value: "—".into(), hint: "Other", go: Route::Home },
-        Card { key: "skills", label: t!("rune.lumo.card.skills"), value: n(snap.skills), hint: "Other", go: Route::Home },
-        Card { key: "chat", label: t!("rune.lumo.card.chat"), value: "Kiwi".into(), hint: "Kiwi", go: Route::Kiwi },
-        Card { key: "system", label: t!("rune.lumo.card.system"), value: "Open".into(), hint: "Settings", go: Route::Home },
+        Card { key: "unread", label: t!("rune.lumo.card.unread"), value: n(snap.unread), hint: "Channels".into(), go: Route::Channels },
+        Card { key: "channels", label: t!("rune.lumo.card.channels"), value: n(snap.channels), hint: "Channels".into(), go: Route::Channels },
+        Card { key: "dms", label: t!("rune.lumo.card.dms"), value: n(snap.dms), hint: "Kiwi".into(), go: Route::Kiwi },
+        Card { key: "agents", label: t!("rune.lumo.card.agents"), value: n(snap.agents), hint: "Agents".into(), go: Route::Agents },
+        Card { key: "working", label: t!("rune.lumo.card.working"), value: n(snap.working), hint: "Channels".into(), go: Route::Channels },
+        Card { key: "idle", label: t!("rune.lumo.card.idle"), value: n((snap.agents - snap.working).max(0)), hint: "Kiwi".into(), go: Route::Kiwi },
+        Card { key: "sessions", label: t!("rune.lumo.card.sessions"), value: n(s.tabs.len() as i64), hint: "Other".into(), go: Route::Home },
+        Card { key: "worktrees", label: t!("rune.lumo.card.worktrees"), value: n(snap.worktrees), hint: format!("{} repos · {} changed", snap.repos, snap.dirty_files), go: Route::Home },
+        Card { key: "prs", label: t!("rune.lumo.card.prs"), value: "—".into(), hint: "Other".into(), go: Route::Home },
+        Card { key: "tasks", label: t!("rune.lumo.card.tasks"), value: format!("{} / {}", snap.tasks_today, snap.tasks_open), hint: "Dash".into(), go: Route::Channels },
+        Card { key: "automations", label: t!("rune.lumo.card.automations"), value: "—".into(), hint: "Automations".into(), go: Route::Automations },
+        Card { key: "usage", label: t!("rune.lumo.card.usage"), value: "—".into(), hint: "Other".into(), go: Route::Home },
+        Card { key: "fuel", label: t!("rune.lumo.card.fuel"), value: "—".into(), hint: "Other".into(), go: Route::Home },
+        Card { key: "skills", label: t!("rune.lumo.card.skills"), value: n(snap.skills), hint: "Other".into(), go: Route::Home },
+        Card { key: "chat", label: t!("rune.lumo.card.chat"), value: "Kiwi".into(), hint: "Kiwi".into(), go: Route::Kiwi },
+        Card { key: "system", label: t!("rune.lumo.card.system"), value: "Open".into(), hint: "Settings".into(), go: Route::Home },
     ]
 }
 
@@ -121,5 +121,5 @@ fn card_el(card: &Card, p: &Pal) -> El {
         })
         .child(text(card.label).font(LABEL).color(p.faint))
         .child(text(card.value.clone()).font(NUMBER).color(p.text))
-        .child(text(card.hint).font(UI_SMALL).color(p.icon_faint))
+        .child(text(card.hint.clone()).font(UI_SMALL).color(p.icon_faint))
 }
