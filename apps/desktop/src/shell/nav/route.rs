@@ -28,6 +28,16 @@ pub enum Route {
     Home,
     /// Automations screen (`/automations`, opencode#66393).
     Automations,
+    /// Lumo's channel list (`docs/lumo/PLAN.md` §1.3).
+    Channels,
+    /// Lumo's Home grid (`docs/lumo/PLAN.md` §1.3): added beside OpenCode's Home, which keeps
+    /// its route and content and only changes label.
+    LumoHome,
+    /// Lumo's Kiwi helper DM (`docs/lumo/PLAN.md` §1.3), shown in the normal session view.
+    Kiwi,
+    /// Lumo's agent list (`docs/lumo/PLAN.md` §1.2, `src/agents_view.rs`): every agent on the
+    /// board with its model and live state, and its DM beside it.
+    Agents,
     /// Session `id` on `server`. The window works against `server` while it shows it
     /// (`servers::runtime`'s checkout).
     Session { server: ServerKey, id: String },
@@ -55,7 +65,7 @@ impl Route {
     pub fn server(&self) -> Option<&ServerKey> {
         match self {
             Route::Session { server, .. } => Some(server),
-            Route::Home | Route::Automations | Route::Draft(_) => None,
+            Route::Home | Route::Automations | Route::Channels | Route::LumoHome | Route::Kiwi | Route::Agents | Route::Draft(_) => None,
         }
     }
 }

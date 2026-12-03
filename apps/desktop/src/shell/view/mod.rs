@@ -25,6 +25,7 @@ mod header_fit;
 pub(crate) mod home;
 pub(crate) mod location;
 pub(crate) mod location_card;
+pub(crate) mod lumo;
 pub(crate) mod move_recovery;
 pub(crate) mod inbox;
 mod narrow;
@@ -291,6 +292,10 @@ fn shell(s: &App, cx: &mut Cx<App>) -> El {
         .child(if s.settings_open() { crate::settings::page(s, p, settings_sz) } else { match &*s.route {
             Route::Home => home(s, p, [panel_sz.0, panel_sz.1], cx.layout_size("zoom").unwrap_or([0.0, 0.0])),
             Route::Automations => crate::automations::view::page(s, p, [panel_sz.0, panel_sz.1]),
+            Route::Channels => lumo::channels(s, p),
+            Route::LumoHome => lumo::home(s, p),
+            Route::Kiwi => lumo::kiwi(s, p),
+            Route::Agents => lumo::agents(s, p),
             Route::Session { id, .. } => session_page(s, p, id),
             Route::Draft(_) => draft_page(s, p, panel_sz.0),
         } })

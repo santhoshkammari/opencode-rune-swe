@@ -19,9 +19,10 @@ pub(crate) static SESSIONS_STACK: Icon = Icon {
 };
 
 /// Home's label and glyph (`homeLabel`, `titlebar.tsx:405-445`, `opencode#66594`):
-/// Sessions under Consolidated, Home otherwise; always uses `sessions-stack`.
+/// Sessions under Consolidated, otherwise Other since Lumo's Home takes the Home name
+/// (`docs/lumo/PLAN.md` §1.3); always uses `sessions-stack`.
 pub(crate) fn home_label(s: &App) -> (&'static str, &'static Icon) {
-    let label = if s.settings.navigation_prototype() { t!("sidebar.sessions") } else { t!("home.title") };
+    let label = if s.settings.navigation_prototype() { t!("sidebar.sessions") } else { t!("rune.lumo.nav.other") };
     (label, &SESSIONS_STACK)
 }
 

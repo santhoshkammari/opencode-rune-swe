@@ -134,6 +134,7 @@ impl Client {
     }
 }
 
+
 fn read_json(resp: &mut ureq::http::Response<ureq::Body>) -> Result<Value, String> {
     let status = resp.status().as_u16();
     let mut text = String::new();

@@ -3203,6 +3203,7 @@ dependencies = [
  "opencode-i18n",
  "opencode-kernel",
  "opencode-kit",
+ "opencode-lumo-board",
  "opencode-platform",
  "opencode-plugin-runtime",
  "opencode-plugin-spec",

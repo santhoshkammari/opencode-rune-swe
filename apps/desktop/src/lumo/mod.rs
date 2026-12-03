@@ -1,0 +1,169 @@
+//! Lumo's board, embedded in the desktop app: starts the board server once per launch and gives
+//! the Lumo Home grid a cheap, cached snapshot of the board.
+//!
+//! Additive by design (`docs/lumo/PLAN.md` §0): the board lives in
+//! `crates/opencode-lumo-board`, no existing OpenCode surface is touched, and the server is a
+//! background thread that fails softly when another Lumo is already on the port.
+
+#![cfg(not(target_arch = "wasm32"))]
+
+pub mod extras;
+
+use std::sync::{Mutex, Once, OnceLock};
+use std::time::{Duration, Instant};
+
+use opencode_kernel::{Feature, KernelBuilder, Slot};
+use rune::TextEdit;
+use rune::Waker;
+
+use crate::App;
+
+/// The board composer's draft, per window.
+#[derive(Default)]
+pub struct LumoUi {
+    pub draft: TextEdit,
+}
+
+pub static LUMO_UI: Slot<LumoUi> = Slot::new();
+
+/// Registers the board server launch and the composer slot.
+pub struct LumoBoardFeature;
+
+impl Feature<App> for LumoBoardFeature {
+    fn id(&self) -> &'static str {
+        "lumo.board"
+    }
+
+    fn register(&self, builder: &mut KernelBuilder<App>) {
+        builder.register_slot(&LUMO_UI);
+        builder.add_setup("lumo.board.serve", on_setup);
+    }
+}
+
+/// Start `opencode-lumo-board` on the first window's setup. A second window is a no-op, and a
+/// board already listening on the port (the standalone `lumo-rune serve`, for example) wins.
+fn on_setup(_app: &mut App, _waker: Waker) {
+    static START: Once = Once::new();
+    START.call_once(|| {
+        std::thread::Builder::new()
+            .name("lumo-board".into())
+            .spawn(|| match opencode_lumo_board::server::start_default() {
+                Ok(port) => eprintln!("lumo-board: listening on :{port}"),
+                Err(e) => eprintln!("lumo-board: {e}"),
+            })
+            .ok();
+    });
+}
+
+/// One agent as the Agents page lists it: who it is, what runs its turns, and its live state.
+/// `unread` is its own DM's count, so the page can badge the agent the messages came from.
+#[derive(Clone, Debug, Default)]
+pub struct AgentRow {
+    pub handle: String,
+    pub display: String,
+    pub model: String,
+    pub working: bool,
+    pub unread: i64,
+}
+
+/// What the Home grid shows. `error` is the board's own message, so a card can say why it is empty
+/// instead of pretending a zero is real.
+#[derive(Clone, Debug, Default)]
+pub struct Snapshot {
+    pub unread: i64,
+    pub channels: i64,
+    pub dms: i64,
+    pub agents: i64,
+    pub working: i64,
+    pub channels_list: Vec<(i64, String, i64, bool)>,
+    pub agents_list: Vec<AgentRow>,
+    pub tasks_today: i64,
+    pub tasks_open: i64,
+    pub skills: i64,
+    pub error: Option<String>,
+}
+
+static CACHE: OnceLock<Mutex<Option<(Instant, Snapshot)>>> = OnceLock::new();
+const TTL: Duration = Duration::from_secs(2);
+
+/// The board as the grid needs it, refreshed at most every two seconds. Views run on the UI
+/// thread; this keeps a poll from opening SQLite every frame.
+pub fn snapshot() -> Snapshot {
+    let cell = CACHE.get_or_init(|| Mutex::new(None));
+    let mut guard = cell.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((at, snap)) = guard.as_ref() {
+        if at.elapsed() < TTL {
+            return snap.clone();
+        }
+    }
+    let snap = read();
+    *guard = Some((Instant::now(), snap.clone()));
+    snap
+}
+
+fn read() -> Snapshot {
+    let board = opencode_lumo_board::load_board(None);
+    if let Some(e) = board.error {
+        return Snapshot { error: Some(e), ..Snapshot::default() };
+    }
+    let working = |handle: &str| {
+        board.channels.iter().any(|c| opencode_lumo_board::locks::turn_busy(handle, c.id))
+    };
+    let agents = board.members.iter().filter(|m| m.kind == "agent").collect::<Vec<_>>();
+    let agents_list = agents
+        .iter()
+        .map(|m| AgentRow {
+            handle: m.handle.clone(),
+            display: if m.display.is_empty() { m.handle.clone() } else { m.display.clone() },
+            model: m.model.clone(),
+            working: working(&m.handle),
+            unread: board
+                .channels
+                .iter()
+                .find(|c| c.dm && c.name == format!("dm-{}", m.handle))
+                .map_or(0, |c| c.unread),
+        })
+        .collect::<Vec<_>>();
+    Snapshot {
+        unread: board.channels.iter().map(|c| c.unread).sum(),
+        channels: board.channels.iter().filter(|c| !c.dm).count() as i64,
+        dms: board.channels.iter().filter(|c| c.dm).count() as i64,
+        agents: agents_list.len() as i64,
+        working: agents_list.iter().filter(|a| a.working).count() as i64,
+        channels_list: board.channels.iter().map(|c| (c.id, c.name.clone(), c.unread, c.dm)).collect(),
+        agents_list,
+        tasks_today: extras::tasks_today(),
+        tasks_open: extras::tasks_open(),
+        skills: extras::skills(),
+        error: None,
+    }
+}
+
+/// The DM channel that belongs to `handle` (`dm-<handle>`), from the snapshot the pages read, so
+/// a view never opens `board.db` itself.
+pub fn dm_id(handle: &str) -> Option<i64> {
+    let name = format!("dm-{handle}");
+    snapshot().channels_list.iter().find(|c| c.3 && c.1 == name).map(|c| c.0)
+}
+
+/// Post as the human, then wake whoever the message addresses — the desktop's own composer does
+/// the same through the board API. Runs off the UI thread.
+pub fn send(channel: i64, body: String) {
+    if body.trim().is_empty() {
+        return;
+    }
+    std::thread::spawn(move || {
+        if let Err(e) = opencode_lumo_board::post(channel, opencode_lumo_board::HUMAN, &body) {
+            eprintln!("lumo-board: post: {e}");
+            return;
+        }
+        let board = opencode_lumo_board::load_board(None);
+        let Some(ch) = board.channels.iter().find(|c| c.id == channel).cloned() else { return };
+        let targets = opencode_lumo_board::turn::targets(&board, &ch, &body);
+        if targets.is_empty() {
+            return;
+        }
+        let deps = opencode_lumo_board::turn::TurnDeps::production();
+        opencode_lumo_board::turn::start_turns(&targets, channel, &deps);
+    });
+}
