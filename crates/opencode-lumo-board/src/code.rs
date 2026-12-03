@@ -319,3 +319,12 @@ pub fn summary() -> (i64, i64, i64) {
     }
     (repos.len() as i64, trees, dirty)
 }
+
+/// Open local PRs across every registered repo, for the Home grid (cheap: a TSV per repo).
+pub fn open_prs() -> i64 {
+    repo_paths()
+        .iter()
+        .map(std::path::Path::new)
+        .map(|repo| crate::prs::load(repo).iter().filter(|p| p.status == crate::prs::Status::Open).count() as i64)
+        .sum()
+}

@@ -83,6 +83,7 @@ pub struct Snapshot {
     pub repos: i64,
     pub worktrees: i64,
     pub dirty_files: i64,
+    pub prs: i64,
     pub error: Option<String>,
 }
 
@@ -114,6 +115,7 @@ fn read() -> Snapshot {
     };
     let agents = board.members.iter().filter(|m| m.kind == "agent").collect::<Vec<_>>();
     let (repos, worktrees, dirty_files) = opencode_lumo_board::code::summary();
+    let prs = opencode_lumo_board::code::open_prs();
     let agents_list = agents
         .iter()
         .map(|m| AgentRow {
@@ -142,6 +144,7 @@ fn read() -> Snapshot {
         repos,
         worktrees,
         dirty_files,
+        prs,
         error: None,
     }
 }
