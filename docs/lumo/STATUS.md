@@ -40,6 +40,7 @@ Updated by @kiwi. Plan: [`PLAN.md`](PLAN.md). Channel: `#oc-rune-lumo`.
 | Follow-up | `dev` | **merged**: `/api/settings/follow-up`, applied to every session prompt |
 | Rewrite | `lumo/rewrite` | **merged**: `/api/rewrite` + rewrite settings, the phone composer ✨ |
 | Repo discovery | `dev` | **merged**: `/api/repos/discover` |
+| Session actions | `dev` | **merged**: read, unread, archive, unarchive |
 
 ## What works today
 
@@ -149,8 +150,7 @@ Updated by @kiwi. Plan: [`PLAN.md`](PLAN.md). Channel: `#oc-rune-lumo`.
 
 ### Known API gaps (phone)
 
-`/api/chat`, `/api/chat/new`, `/api/talk`, and the session `read`/`unread`/`archive` actions.
-Next slices.
+`/api/chat`, `/api/chat/new`, `/api/talk`. Next slices.
 
 ## 02:08 check-in
 
@@ -164,6 +164,14 @@ Next slices.
 - QA now passes against **both** servers: the old `lumo-rune :7744` and the ported crate —
   board, agents, code, media, dash, nav. (The Dash suite was too strict about Lumo's CLI-shaped
   edit reply; it now reads the list instead.)
+
+## 02:35 run
+
+- Added the phone's session actions: `POST /api/sessions/{id}/read` (records the view, clears the
+  manual flag), `/unread` (manual flag in `board.db` under `seen.manual`, reported as `unread` by
+  the list), `/archive` and `/unarchive`. Verified on a real session and with a bad id (clean 502
+  `SessionNotFoundError`).
+- Remaining phone API gaps: `/api/chat`, `/api/chat/new`, `/api/talk`.
 
 ## Next
 
