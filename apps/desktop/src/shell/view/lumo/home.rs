@@ -88,11 +88,11 @@ fn cards(snap: &Snapshot, s: &App) -> Vec<Card> {
         Card { key: "sessions", label: t!("rune.lumo.card.sessions"), value: n(s.tabs.len() as i64), hint: "Other", go: Route::Home },
         Card { key: "worktrees", label: t!("rune.lumo.card.worktrees"), value: "—".into(), hint: "Other", go: Route::Home },
         Card { key: "prs", label: t!("rune.lumo.card.prs"), value: "—".into(), hint: "Other", go: Route::Home },
-        Card { key: "tasks", label: t!("rune.lumo.card.tasks"), value: "—".into(), hint: "Channels", go: Route::Channels },
+        Card { key: "tasks", label: t!("rune.lumo.card.tasks"), value: format!("{} / {}", snap.tasks_today, snap.tasks_open), hint: "Dash", go: Route::Channels },
         Card { key: "automations", label: t!("rune.lumo.card.automations"), value: "—".into(), hint: "Automations", go: Route::Automations },
         Card { key: "usage", label: t!("rune.lumo.card.usage"), value: "—".into(), hint: "Other", go: Route::Home },
         Card { key: "fuel", label: t!("rune.lumo.card.fuel"), value: "—".into(), hint: "Other", go: Route::Home },
-        Card { key: "skills", label: t!("rune.lumo.card.skills"), value: "—".into(), hint: "Other", go: Route::Home },
+        Card { key: "skills", label: t!("rune.lumo.card.skills"), value: n(snap.skills), hint: "Other", go: Route::Home },
         Card { key: "chat", label: t!("rune.lumo.card.chat"), value: "Kiwi".into(), hint: "Kiwi", go: Route::Kiwi },
         Card { key: "system", label: t!("rune.lumo.card.system"), value: "Open".into(), hint: "Settings", go: Route::Home },
     ]
