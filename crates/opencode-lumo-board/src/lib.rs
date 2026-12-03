@@ -16,6 +16,7 @@ pub mod git;
 pub mod locks;
 pub mod media;
 pub mod mentions;
+pub mod notify;
 pub mod prs;
 pub mod remote;
 pub mod schema;
