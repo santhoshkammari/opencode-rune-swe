@@ -29,6 +29,7 @@ Updated by @kiwi. Plan: [`PLAN.md`](PLAN.md). Channel: `#oc-rune-lumo`.
 | Agents page | `lumo/agents` | **merged**: agent list with working/unread, opens each DM transcript |
 | iOS | `lumo/ios` | **merged**: API defaults, build status (`BUILD-STATUS.md`), contract smoke |
 | API surface | `lumo/api` | **merged**: sessions, catalog, tasks, skills, repos, notify, home counts |
+| Code API | `lumo/code` | **merged**: worktrees, branches, changes, files, file, diff, commits, commit patch, stage/unstage, commit, pull/push |
 
 ## What works today
 
@@ -68,6 +69,18 @@ Updated by @kiwi. Plan: [`PLAN.md`](PLAN.md). Channel: `#oc-rune-lumo`.
   all 10 GETs, 35 sessions, 1 repo). Before this hour it 404'd at `/api/repos`.
 - All QA suites pass against the ported server: `qa/run.sh` → board, agents, code, media, nav.
 - Guardrails 11/11 on every branch and on `dev`.
+
+## 20:08 check-in
+
+- Merged `lumo/code`: the real git layer behind the Code API, ported from `lumo-rune`'s
+  `git.rs` — worktrees (+dirty counts), branches, status, per-file diff, commit log, commit
+  patch (capped at 1.5 MB at a file boundary), files tree, file read (400 KB cap, binary
+  detection, path traversal refused), stage/unstage, commit, pull/push.
+- Proven against a throwaway repo: worktrees `main` + `dirty:2`, two changes, a diff patch,
+  stage → `M `, commit → new sha, and the iOS contract still PASSES.
+- Home **Worktrees** card is live: worktree count and changed files across every repo in
+  `repos.txt`.
+- `PRs` and GitHub reads are still empty lists (next slice: `prs.rs` + `gh`).
 
 ## Next
 
