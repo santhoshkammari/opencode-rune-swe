@@ -54,6 +54,9 @@ pub fn view(s: &App, p: &Pal) -> El {
 
     let home_active = *s.route == Route::Home && !s.settings_open();
     let auto_active = *s.route == Route::Automations && !s.settings_open();
+    let channels_active = *s.route == Route::Channels && !s.settings_open();
+    let lumo_home_active = *s.route == Route::LumoHome && !s.settings_open();
+    let kiwi_active = *s.route == Route::Kiwi && !s.settings_open();
     let (_, home_glyph) = crate::view::sidebar::pinned_area::home_label(s);
     let actions = col()
         .key("nav-sessions-actions")
@@ -71,7 +74,34 @@ pub fn view(s: &App, p: &Pal) -> El {
                 }),
         )
         .child(
-            action_btn(p, "nav-home", home_glyph, t!("home.title"), home_active)
+            action_btn(p, "nav-channels", &ic::COMMENT, t!("rune.lumo.nav.channels"), channels_active)
+                .on_press_tx(|s: &mut App, tx: &mut Tx| {
+                    s.close_settings();
+                    *s.opening = None;
+                    *s.route = Route::Channels;
+                    tx.settle();
+                }),
+        )
+        .child(
+            action_btn(p, "nav-lumo-home", &ic::GRID_PLUS, t!("rune.lumo.nav.home"), lumo_home_active)
+                .on_press_tx(|s: &mut App, tx: &mut Tx| {
+                    s.close_settings();
+                    *s.opening = None;
+                    *s.route = Route::LumoHome;
+                    tx.settle();
+                }),
+        )
+        .child(
+            action_btn(p, "nav-kiwi", &ic::MODELS, t!("rune.lumo.nav.kiwi"), kiwi_active)
+                .on_press_tx(|s: &mut App, tx: &mut Tx| {
+                    s.close_settings();
+                    *s.opening = None;
+                    *s.route = Route::Kiwi;
+                    tx.settle();
+                }),
+        )
+        .child(
+            action_btn(p, "nav-home", home_glyph, t!("rune.lumo.nav.other"), home_active)
                 .on_press_tx(|s: &mut App, tx: &mut Tx| {
                     s.toggle_home(tx);
                 }),
