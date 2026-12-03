@@ -9,7 +9,9 @@
 
 pub mod agents;
 pub mod automations;
+pub mod chat;
 pub mod code;
+pub mod convo;
 pub mod dash;
 pub mod dirs;
 pub mod fuel;

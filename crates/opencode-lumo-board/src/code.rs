@@ -9,7 +9,7 @@ use crate::dirs::state_dir;
 use crate::server::http::{Request, Response};
 
 /// `repos.txt` (or `LUMO_CONFIG`): one directory per line, blank lines and missing dirs skipped.
-fn repo_paths() -> Vec<String> {
+pub fn repo_paths() -> Vec<String> {
     let path = std::env::var_os("LUMO_CONFIG")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| state_dir().join("repos.txt"));

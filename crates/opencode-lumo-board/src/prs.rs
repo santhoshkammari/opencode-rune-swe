@@ -3,7 +3,6 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::git;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Status {
