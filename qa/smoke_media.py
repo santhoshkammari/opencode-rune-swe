@@ -39,7 +39,8 @@ def main():
     check("GET /api/open refuses outside workspace", s in (400, 403) or isinstance(open_bad, dict), str(s))
 
     s, notify = call("GET", "/api/notify")
-    check("GET /api/notify", s == 200 and isinstance(notify, (dict, list)), f"{s} {str(notify)[:120]}")
+    check("GET /api/notify", s == 200 and isinstance(notify, dict) and isinstance(notify.get("events"), list), f"{s} {str(notify)[:120]}")
+    check("notify carries a now stamp", isinstance(notify, dict) and isinstance(notify.get("now"), (int, float)), str(notify)[:100])
 
     s, autos = call("GET", "/api/automations")
     check("GET /api/automations", s == 200 and isinstance(autos, (dict, list)), f"{s} {str(autos)[:120]}")
