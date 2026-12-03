@@ -25,9 +25,10 @@ Updated by @kiwi. Plan: [`PLAN.md`](PLAN.md). Channel: `#oc-rune-lumo`.
 | Channels | `dev` | merged: channel list, live transcript, composer that posts and wakes agents |
 | Kiwi | `dev` | merged: `dm-kiwi` transcript + composer |
 | iOS tree | `lumo/ios` | merged: `ios/` copied as-is (39 files, 10k lines) |
-| board tools | `lumo/board` | in progress (`tools/`): ls, ask, read, update, export, create_channel + plugin |
-| Agents page | `lumo/agents` | in progress |
-| iOS build | `lumo/ios` | in progress: xtool status + API smoke |
+| board tools | `lumo/board` | **merged**: ls, ask, read, update, export, create_channel, `tool` CLI mode and `plugins/lumo-board/` — `qa/smoke_tools.py` 12/12 |
+| Agents page | `lumo/agents` | **merged**: agent list with working/unread, opens each DM transcript |
+| iOS | `lumo/ios` | **merged**: API defaults, build status (`BUILD-STATUS.md`), contract smoke |
+| API surface | `lumo/api` | **merged**: sessions, catalog, tasks, skills, repos, notify, home counts |
 
 ## What works today
 
@@ -52,6 +53,21 @@ Updated by @kiwi. Plan: [`PLAN.md`](PLAN.md). Channel: `#oc-rune-lumo`.
 - `cargo` is not on the non-login PATH: `export PATH="$HOME/.cargo/bin:$PATH"`.
 - Builds share `CARGO_TARGET_DIR=/home/ng6309/datascience/santhosh/target-oc-lumo` (app) and
   `.../target-lumo-board` (crate-only).
+
+## This hour (19:08 check-in)
+
+- Merged `lumo/agents`: Agents page, `dm_id` lookup, Home/Channels links.
+- Merged `lumo/board`: the six board tools, `lumo-board tool <name>` CLI and the
+  CommonJS `plugins/lumo-board/` — **12/12** tool checks (`qa/smoke_tools.py`).
+- Merged `lumo/ios`: `API.swift` defaults on `:7744`, `ios/BUILD-STATUS.md` (host has no
+  `xtool`/Swift; exact per-user commands recorded), smoke reads `~/.lumo/serve.token`.
+- Merged `lumo/api`: `/api/sessions` (+messages/prompt/stop), `/api/catalog`,
+  `/api/tasks` (+add), `/api/skills`, `/api/repos` (+add/remove), `/api/notify`,
+  `/api/automations`, `/api/settings/rewrite`, and the full `/api/home/counts` key set.
+- **The iPhone contract now PASSES against the ported server** (`ios/scripts/smoke_api.py`,
+  all 10 GETs, 35 sessions, 1 repo). Before this hour it 404'd at `/api/repos`.
+- All QA suites pass against the ported server: `qa/run.sh` → board, agents, code, media, nav.
+- Guardrails 11/11 on every branch and on `dev`.
 
 ## Next
 
