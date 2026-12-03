@@ -38,6 +38,8 @@ Updated by @kiwi. Plan: [`PLAN.md`](PLAN.md). Channel: `#oc-rune-lumo`.
 | Fuel | `lumo/fuel` | **merged**: `/api/fuel` tokens, calls, cost and per-model breakdown |
 | Usage | `lumo/usage` | **merged**: ai-usage cache reader and `/api/usage` |
 | Follow-up | `dev` | **merged**: `/api/settings/follow-up`, applied to every session prompt |
+| Rewrite | `lumo/rewrite` | **merged**: `/api/rewrite` + rewrite settings, the phone composer ✨ |
+| Repo discovery | `dev` | **merged**: `/api/repos/discover` |
 
 ## What works today
 
@@ -147,8 +149,21 @@ Updated by @kiwi. Plan: [`PLAN.md`](PLAN.md). Channel: `#oc-rune-lumo`.
 
 ### Known API gaps (phone)
 
-`/api/rewrite`, `/api/chat`, `/api/chat/new`, `/api/talk`, `/api/repos/discover`, and the
-session `read`/`unread`/`archive` actions. Next slices.
+`/api/chat`, `/api/chat/new`, `/api/talk`, and the session `read`/`unread`/`archive` actions.
+Next slices.
+
+## 02:08 check-in
+
+- Merged `lumo/rewrite`: the ✨ endpoint with the full built-in prompt, per-agent/model/OpenCode
+  agent settings in `board.db`, and the "return the draft unchanged" contract for disabled,
+  unreachable or invalid replies. Verified all three paths.
+- `/api/channels/{id}/working` now reports the real busy agents from the turn locks instead of `[]`.
+- Fixed a real bug: the follow-up setting was stored under two keys (`follow_up` in the turn
+  engine, `follow-up` in the API). Both now use `turn::FOLLOW_UP_KEY`.
+- Merged repo discovery (`/api/repos/discover?q=`), verified finding `lumo-rune`.
+- QA now passes against **both** servers: the old `lumo-rune :7744` and the ported crate —
+  board, agents, code, media, dash, nav. (The Dash suite was too strict about Lumo's CLI-shaped
+  edit reply; it now reads the list instead.)
 
 ## Next
 
