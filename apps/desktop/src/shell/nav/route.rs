@@ -35,6 +35,8 @@ pub enum Route {
     LumoHome,
     /// Lumo's Kiwi helper DM (`docs/lumo/PLAN.md` §1.3), shown in the normal session view.
     Kiwi,
+    /// Lumo's Dash tasks (`docs/lumo/PLAN.md` §1.2).
+    Dash,
     /// Lumo's agent list (`docs/lumo/PLAN.md` §1.2, `src/agents_view.rs`): every agent on the
     /// board with its model and live state, and its DM beside it.
     Agents,
@@ -65,7 +67,7 @@ impl Route {
     pub fn server(&self) -> Option<&ServerKey> {
         match self {
             Route::Session { server, .. } => Some(server),
-            Route::Home | Route::Automations | Route::Channels | Route::LumoHome | Route::Kiwi | Route::Agents | Route::Draft(_) => None,
+            Route::Home | Route::Automations | Route::Channels | Route::LumoHome | Route::Kiwi | Route::Agents | Route::Dash | Route::Draft(_) => None,
         }
     }
 }

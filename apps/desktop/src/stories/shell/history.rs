@@ -48,6 +48,7 @@ pub fn view(s: &App, p: &Pal) -> El {
             Route::LumoHome => "Lumo Home".to_owned(),
             Route::Kiwi => "Kiwi".to_owned(),
             Route::Agents => "Agents".to_owned(),
+            Route::Dash => "Dash".to_owned(),
             Route::Draft(_) => "New session".to_owned(),
             Route::Session { id, .. } => s.session(id).map_or(id.clone(), |x| x.title.chars().take(18).collect()),
         };

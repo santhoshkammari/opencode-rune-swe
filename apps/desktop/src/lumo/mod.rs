@@ -22,6 +22,8 @@ use crate::App;
 #[derive(Default)]
 pub struct LumoUi {
     pub draft: TextEdit,
+    pub dash_draft: TextEdit,
+    pub dash_archive: bool,
 }
 
 pub static LUMO_UI: Slot<LumoUi> = Slot::new();
@@ -154,6 +156,22 @@ fn read() -> Snapshot {
 pub fn dm_id(handle: &str) -> Option<i64> {
     let name = format!("dm-{handle}");
     snapshot().channels_list.iter().find(|c| c.3 && c.1 == name).map(|c| c.0)
+}
+
+/// Tasks for the Dash page, cached for a second so a frame never re-reads the CSV.
+pub fn dash_rows(archive: bool) -> Vec<opencode_lumo_board::dash::TaskRow> {
+    use std::sync::{Mutex, OnceLock};
+    static CACHE: OnceLock<Mutex<Option<(bool, std::time::Instant, Vec<opencode_lumo_board::dash::TaskRow>)>>> = OnceLock::new();
+    let cell = CACHE.get_or_init(|| Mutex::new(None));
+    let mut guard = cell.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((a, at, rows)) = guard.as_ref() {
+        if *a == archive && at.elapsed() < std::time::Duration::from_millis(1000) {
+            return rows.clone();
+        }
+    }
+    let rows = opencode_lumo_board::dash::list_rows(archive);
+    *guard = Some((archive, std::time::Instant::now(), rows.clone()));
+    rows
 }
 
 /// Post as the human, then wake whoever the message addresses — the desktop's own composer does

@@ -295,7 +295,9 @@ fn shell(s: &App, cx: &mut Cx<App>) -> El {
             Route::Channels => lumo::channels(s, p),
             Route::LumoHome => lumo::home(s, p),
             Route::Kiwi => lumo::kiwi(s, p),
+            Route::Dash => lumo::dash(s, p),
             Route::Agents => lumo::agents(s, p),
+            Route::Dash => lumo::dash(s, p),
             Route::Session { id, .. } => session_page(s, p, id),
             Route::Draft(_) => draft_page(s, p, panel_sz.0),
         } })

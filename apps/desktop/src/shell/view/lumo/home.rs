@@ -88,7 +88,7 @@ fn cards(snap: &Snapshot, s: &App) -> Vec<Card> {
         Card { key: "sessions", label: t!("rune.lumo.card.sessions"), value: n(s.tabs.len() as i64), hint: "Other".into(), go: Route::Home },
         Card { key: "worktrees", label: t!("rune.lumo.card.worktrees"), value: n(snap.worktrees), hint: format!("{} repos · {} changed", snap.repos, snap.dirty_files), go: Route::Home },
         Card { key: "prs", label: t!("rune.lumo.card.prs"), value: n(snap.prs), hint: "Local".into(), go: Route::Home },
-        Card { key: "tasks", label: t!("rune.lumo.card.tasks"), value: format!("{} / {}", snap.tasks_today, snap.tasks_open), hint: "Dash".into(), go: Route::Channels },
+        Card { key: "tasks", label: t!("rune.lumo.card.tasks"), value: format!("{} / {}", snap.tasks_today, snap.tasks_open), hint: "Dash".into(), go: Route::Dash },
         Card { key: "automations", label: t!("rune.lumo.card.automations"), value: "—".into(), hint: "Automations".into(), go: Route::Automations },
         Card { key: "usage", label: t!("rune.lumo.card.usage"), value: "—".into(), hint: "Other".into(), go: Route::Home },
         Card { key: "fuel", label: t!("rune.lumo.card.fuel"), value: "—".into(), hint: "Other".into(), go: Route::Home },

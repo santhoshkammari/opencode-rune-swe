@@ -147,6 +147,81 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
     (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
+/// One task as a desktop view needs it.
+#[derive(Clone, Debug)]
+pub struct TaskRow {
+    pub id: u32,
+    pub group: String,
+    pub title: String,
+    pub body: String,
+    pub kind: String,
+    pub tags: String,
+    pub state: String,
+    pub comments: Vec<(String, String)>,
+}
+
+/// Open or archived tasks, oldest id first.
+pub fn list_rows(archive: bool) -> Vec<TaskRow> {
+    load()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|t| (t.state == "closed") == archive)
+        .map(|t| TaskRow {
+            id: t.id,
+            group: t.group,
+            title: t.title,
+            body: t.body,
+            kind: t.kind,
+            tags: t.tags,
+            state: t.state,
+            comments: t.comments.iter().map(|c| (c["author"].as_str().unwrap_or("").to_string(), c["body"].as_str().unwrap_or("").to_string())).collect(),
+        })
+        .collect()
+}
+
+/// Add a task from the desktop: the same validation as `POST /api/tasks`.
+pub fn add_task(title: &str, group: &str, kind: &str, tags: &str, body: &str) -> Result<u32, String> {
+    if title.trim().is_empty() {
+        return Err("title is required".into());
+    }
+    if !matches!(group, "office" | "personal") {
+        return Err("group is office|personal".into());
+    }
+    if !matches!(kind, "quick" | "today" | "anytime") {
+        return Err("kind is quick|today|anytime".into());
+    }
+    let mut rows = load()?;
+    let (created, updated) = now();
+    let id = rows.iter().map(|t| t.id).max().unwrap_or(0) + 1;
+    rows.push(Issue {
+        id,
+        group: group.into(),
+        title: title.trim().to_string(),
+        body: body.into(),
+        kind: kind.into(),
+        tags: tags.into(),
+        state: "open".into(),
+        milestone: String::new(),
+        created,
+        updated,
+        closed: String::new(),
+        comments: Vec::new(),
+    });
+    save(&rows)?;
+    Ok(id)
+}
+
+/// Archive or restore a task from the desktop.
+pub fn set_archived(id: u32, archived: bool) -> Result<(), String> {
+    let mut rows = load()?;
+    let i = rows.iter().position(|t| t.id == id).ok_or("no such task")?;
+    let (_, updated) = now();
+    rows[i].state = if archived { "closed" } else { "open" }.into();
+    rows[i].updated = updated.clone();
+    rows[i].closed = if archived { updated } else { String::new() };
+    save(&rows)
+}
+
 /// `GET /api/tasks` and `?archive=1`.
 pub fn list(req: &Request) -> Response {
     let archive = req.param("archive").is_some_and(|a| a == "1" || a == "true");
@@ -170,24 +245,7 @@ pub fn add(req: &Request) -> Result<Response, Response> {
     if !matches!(kind.as_str(), "quick" | "today" | "anytime") {
         return Err(Response::error(400, "kind is quick|today|anytime"));
     }
-    let mut rows = load().map_err(fail)?;
-    let (created, updated) = now();
-    let id = rows.iter().map(|t| t.id).max().unwrap_or(0) + 1;
-    rows.push(Issue {
-        id,
-        group,
-        title: title.trim().to_string(),
-        body: req.param("body").unwrap_or_default(),
-        kind,
-        tags: req.param("tags").unwrap_or_default(),
-        state: "open".into(),
-        milestone: String::new(),
-        created,
-        updated,
-        closed: String::new(),
-        comments: Vec::new(),
-    });
-    save(&rows).map_err(fail)?;
+    let id = add_task(&title, &group, &kind, &req.param("tags").unwrap_or_default(), &req.param("body").unwrap_or_default()).map_err(|e| Response::error(500, e))?;
     Ok(Response::ok(json!({ "id": id })))
 }
 

@@ -4,11 +4,13 @@
 
 mod agents;
 mod channels;
+mod dash;
 mod home;
 mod kiwi;
 mod transcript;
 
 pub(crate) use agents::agents;
 pub(crate) use channels::channels;
+pub(crate) use dash::dash;
 pub(crate) use home::home;
 pub(crate) use kiwi::kiwi;

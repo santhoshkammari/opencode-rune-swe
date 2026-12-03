@@ -458,7 +458,7 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     let active_dir = match &*s.route {
         Route::Session { id, .. } => s.session(id).map(|i| i.directory.clone()),
         Route::Draft(_) => Some(s.draft_dir().to_owned()),
-        Route::Home | Route::Automations | Route::Channels | Route::LumoHome | Route::Kiwi | Route::Agents => None,
+        Route::Home | Route::Automations | Route::Channels | Route::LumoHome | Route::Kiwi | Route::Agents | Route::Dash => None,
     };
     let active_srv = crate::servers::runtime::active(s).clone();
     // Probe at most one already-warm location per server when Automations opens (return tab or
