@@ -1,0 +1,29 @@
+//! Lumo board: the channels, DMs, agents and messages the Lumo desktop and iPhone apps share.
+//!
+//! This crate is the server side only — storage plus the HTTP API — so it stays independent of
+//! Rune and of the desktop binary. The app embeds it; `lumo-rune serve` and the iPhone app talk
+//! to it over `:7744`.
+//!
+//! Data lives in the same `board.db` schema Lumo already uses (`~/.lumo/board.db`, or `BOARD_DB`),
+//! so the port is a drop-in: no migration, the phone keeps working.
+
+pub mod dirs;
+pub mod mentions;
+pub mod schema;
+pub mod server;
+pub mod store;
+
+pub use dirs::{board_db, state_dir, workspace};
+pub use store::{
+    Board, Channel, Member, Message, clear_channel, create_channel, delete_agent, delete_channel,
+    load_board, newest_message_id, open_dm, post, save_agent, setting, set_setting, valid_handle,
+};
+
+/// The human every untagged message is posted as, and whose unread badges the board counts.
+pub const HUMAN: &str = "santhosh";
+
+/// The model a starter agent gets when nobody has picked one yet.
+pub const DEFAULT_MODEL: &str = "opencode-go/deepseek-v4.1-flash";
+
+/// @kiwi's persona: the default helper a message with no `@tag` lands on.
+pub const KIWI_PERSONA: &str = "The default helper: a message with no @tag lands here.";

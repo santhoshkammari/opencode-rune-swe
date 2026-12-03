@@ -3764,6 +3764,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "opencode-lumo-board"
+version = "0.0.1"
+dependencies = [
+ "rusqlite",
+ "serde_json",
+]
+
+[[package]]
 name = "opencode-platform"
 version = "0.0.1"
 dependencies = [

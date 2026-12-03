@@ -1,0 +1,15 @@
+[package]
+name = "opencode-lumo-board"
+version = "0.0.1"
+description = "Lumo board: channels, DMs, agents and messages in ~/.lumo/board.db"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+rusqlite = { version = "0.41", default-features = false, features = ["bundled"] }
+
+[lints]
+workspace = true
