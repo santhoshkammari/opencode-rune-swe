@@ -8,7 +8,7 @@ Updated by @kiwi. Plan: [`PLAN.md`](PLAN.md). Channel: `#oc-rune-lumo`.
 |---|---|
 | `dev` HEAD | `e2dcd78a` + merges |
 | `cargo check --workspace --all-targets` | **passes**, warnings only, 3m34s cold |
-| `scripts/guardrails.sh` | not yet run (run before the next merge to `dev`) |
+| `scripts/guardrails.sh` | **11/11 pass** in 28.3 s (11 checks) |
 | Rust tests | none in the workspace (guardrails rule) — QA lives in `qa/` |
 | Source of truth | `lumo-rune` `main` @ `bb8e159` |
 
