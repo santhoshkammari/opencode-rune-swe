@@ -72,11 +72,11 @@ pub fn send(channel: i64, req: &Request) -> Result<Response, Response> {
 /// `GET /api/channels/:id/working`: the agents answering in that channel right now.
 pub fn working(channel: i64) -> Response {
     let board = store::load_board(None);
-    let list: Vec<Value> = board
+    let list: Vec<&str> = board
         .members
         .iter()
         .filter(|m| m.kind == "agent" && locks::turn_busy(&m.handle, channel))
-        .map(|m| json!({ "handle": m.handle, "display": m.display }))
+        .map(|m| m.handle.as_str())
         .collect();
     Response::ok(json!(list))
 }
