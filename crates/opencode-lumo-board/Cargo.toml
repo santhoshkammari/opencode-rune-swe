@@ -9,7 +9,6 @@ license.workspace = true
 serde_json.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-net-trust = { path = "../net-trust" }
 rusqlite = { version = "0.41", default-features = false, features = ["bundled"] }
 net-trust = { path = "../net-trust" }
 ureq.workspace = true
