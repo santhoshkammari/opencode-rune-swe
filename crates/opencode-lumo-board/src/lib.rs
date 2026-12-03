@@ -8,10 +8,13 @@
 //! so the port is a drop-in: no migration, the phone keeps working.
 
 pub mod dirs;
+pub mod locks;
 pub mod mentions;
 pub mod schema;
 pub mod server;
+pub mod session;
 pub mod store;
+pub mod turn;
 
 pub use dirs::{board_db, state_dir, workspace};
 pub use store::{
