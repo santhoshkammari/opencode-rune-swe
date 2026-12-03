@@ -701,7 +701,7 @@ pub fn collect_input(s: &App) -> ViewInput {
         match &*s.route {
             Route::Session { server, id } => Some(nav_key(server, id)),
             Route::Draft(id) => Some(format!("draft:{id}")),
-            Route::Home | Route::Automations => None,
+            Route::Home | Route::Automations | Route::Channels | Route::LumoHome | Route::Kiwi => None,
         }
     };
     let nav_state = super::state(s);
