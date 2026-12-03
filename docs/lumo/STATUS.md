@@ -175,6 +175,17 @@ ported server.
   `SessionNotFoundError`).
 - Remaining phone API gaps: `/api/chat`, `/api/chat/new`, `/api/talk`.
 
+## Verification gate (run at 02:5x)
+
+| Check | Result |
+|---|---|
+| `bash scripts/guardrails.sh` | 11/11 |
+| `qa/run.sh` vs ported server | board, agents, code, media, dash, nav all PASS |
+| `ios/scripts/smoke_api.py` vs ported server | PASS (10 GETs) |
+| Phone API gaps | none |
+| `cargo build --release -p opencode-desktop` | running |
+| iOS native build | environment-blocked: no xtool/Swift on this host (`ios/BUILD-STATUS.md`) |
+
 ## Next
 
 1. Finish the tools slice (`lumo/board`): `ls/ask/read/update/export/create_channel`, `tool`
