@@ -114,3 +114,22 @@ pub fn compact(n: i64) -> String {
         n => n.to_string(),
     }
 }
+
+/// Active OpenCode automations, cached for a minute (the service call is a network round trip).
+pub fn automations_active() -> i64 {
+    use std::sync::{Mutex, OnceLock};
+    use std::time::{Duration, Instant};
+    static CACHE: OnceLock<Mutex<Option<(Instant, i64)>>> = OnceLock::new();
+    let cell = CACHE.get_or_init(|| Mutex::new(None));
+    let mut guard = cell.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((at, n)) = guard.as_ref() {
+        if at.elapsed() < Duration::from_secs(60) {
+            return *n;
+        }
+    }
+    let n = opencode_lumo_board::automations::fetch()
+        .map(|rows| rows.iter().filter(|a| a["status"].as_str() == Some("active")).count() as i64)
+        .unwrap_or(0);
+    *guard = Some((Instant::now(), n));
+    n
+}
