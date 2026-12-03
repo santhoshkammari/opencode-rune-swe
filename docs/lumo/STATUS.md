@@ -32,6 +32,8 @@ Updated by @kiwi. Plan: [`PLAN.md`](PLAN.md). Channel: `#oc-rune-lumo`.
 | Code API | `lumo/code` | **merged**: worktrees, branches, changes, files, file, diff, commits, commit patch, stage/unstage, commit, pull/push |
 | PRs | `lumo/code` | **merged**: local PRs (create/list/diff/merge/status) and GitHub reads via `gh` |
 | Dash | `lumo/dash` | **merged**: full task store (add/edit/comment/archive/restore) + Dash page |
+| Media | `lumo/media` | **merged**: `/api/open` (image/pdf/text/folder, home+tmp containment) and `/api/uploads` |
+| Automations | `lumo/automations` | **merged**: list, pause/resume/delete, create-by-asking-kiwi |
 
 ## What works today
 
@@ -103,6 +105,18 @@ Updated by @kiwi. Plan: [`PLAN.md`](PLAN.md). Channel: `#oc-rune-lumo`.
 - Added the **Dash page** (`Route::Dash`): Open/Archive toggle, one-click archive/restore per
   task, Enter adds to today. The Home **Tasks** card now routes there.
 - All QA suites pass; guardrails 11/11; `cargo check -p opencode-desktop` green.
+
+## 23:08 check-in
+
+- Merged `lumo/media`: `/api/open` for images, PDFs, text (400 KB cut), folders (500 entries) and
+  binaries, with `~/` expansion and home/`/tmp` containment; `/api/uploads` writes a base64
+  attachment with a sanitised name. `qa/smoke_media.py` **10/10** (text, folder, refused
+  `/etc/passwd`, upload on disk).
+- Merged `lumo/automations`: the OpenCode automation list (sorted active → paused → done), and
+  pause/resume/delete through the local service; create asks kiwi in its DM exactly as the phone
+  does. Verified live — it returns the hourly `lumo-port-hourly` automation.
+- `qa/run.sh` on the ported server: **board, agents, code, media, dash, nav all PASS**.
+- Guardrails 11/11; `cargo check -p opencode-desktop` green.
 
 ## Next
 
