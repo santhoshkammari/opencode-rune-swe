@@ -3,7 +3,7 @@
 
 mod write;
 
-pub use write::{clear_channel, create_channel, delete_agent, delete_channel, open_dm, post, save_agent};
+pub use write::{clear_channel, create_channel, delete_agent, delete_channel, open_dm, post, post_at, post_meta_at, save_agent};
 
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
@@ -177,8 +177,32 @@ fn read_board(channel: Option<i64>) -> rusqlite::Result<Board> {
 
 /// A value from `board.db`'s `settings` table.
 pub fn setting(key: &str) -> Option<String> {
-    let c = open().ok()?;
+    setting_at(&board_db(), key)
+}
+
+/// [`setting`] against an explicit board, for callers handed its path.
+pub fn setting_at(db: &Path, key: &str) -> Option<String> {
+    let c = open_at(db).ok()?;
     c.query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| r.get(0)).ok()
+}
+
+/// One member by handle, hidden or not (a turn runs for the agent it was given).
+pub fn member_at(db: &Path, handle: &str) -> Option<Member> {
+    let c = open_at(db).ok()?;
+    c.query_row(&format!("SELECT {MEMBER_COLUMNS} FROM members WHERE handle = ?1"), [handle], member_row).ok()
+}
+
+/// The visible agents a message can address.
+pub fn agent_handles_at(db: &Path) -> Vec<String> {
+    let Ok(c) = open_at(db) else { return vec![] };
+    c.prepare("SELECT handle FROM members WHERE kind = 'agent' AND hidden = 0")
+        .and_then(|mut st| st.query_map([], |r| r.get(0)).map(|rows| rows.filter_map(Result::ok).collect()))
+        .unwrap_or_default()
+}
+
+/// A channel's name (`dm-<handle>` for a DM); None when the id names no channel.
+pub fn channel_name_at(db: &Path, id: i64) -> Option<String> {
+    open_at(db).ok()?.query_row("SELECT name FROM channels WHERE id = ?1", [id], |r| r.get(0)).ok()
 }
 
 pub fn set_setting(key: &str, value: &str) -> Result<(), String> {

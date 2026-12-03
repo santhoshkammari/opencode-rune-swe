@@ -15,8 +15,9 @@ pub mod store;
 
 pub use dirs::{board_db, state_dir, workspace};
 pub use store::{
-    Board, Channel, Member, Message, clear_channel, create_channel, delete_agent, delete_channel,
-    load_board, newest_message_id, open_dm, post, save_agent, setting, set_setting, valid_handle,
+    Board, Channel, Member, Message, agent_handles_at, channel_name_at, clear_channel, create_channel,
+    delete_agent, delete_channel, load_board, member_at, newest_message_id, open_dm, post, post_at,
+    post_meta_at, save_agent, setting, setting_at, set_setting, valid_handle,
 };
 
 /// The human every untagged message is posted as, and whose unread badges the board counts.
