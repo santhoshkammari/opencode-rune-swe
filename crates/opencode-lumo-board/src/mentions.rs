@@ -1,8 +1,6 @@
 //! `@handle` parsing and who a message wakes — copied from Lumo's `work.rs` so the board behaves
 //! exactly as the desktop and phone expect.
 
-use crate::store::{Board, Channel};
-
 /// `@handle` names in `body`, in order, without repeats. A name inside backticks or a fenced block
 /// is text: discussing an agent never wakes it. `/handle` stays accepted for older messages.
 pub fn mentions(body: &str) -> Vec<String> {
@@ -53,9 +51,13 @@ pub fn mentions(body: &str) -> Vec<String> {
 }
 
 /// The agents a message wakes: the ones it addresses, or — untagged in a channel — `@kiwi`, or —
-/// in a 1:1 DM — that agent. Humans never wake anybody.
+/// in a 1:1 DM — that agent. `@all`, `@agents` and `@here` wake every agent. Humans never wake
+/// anybody.
 pub fn addressed(agents: &[&str], dm: Option<&str>, body: &str) -> Vec<String> {
     let names = mentions(body);
+    if names.iter().any(|n| matches!(n.as_str(), "all" | "agents" | "here")) {
+        return agents.iter().map(|a| a.to_string()).collect();
+    }
     let mut out: Vec<String> = names.iter().filter(|n| agents.contains(&n.as_str())).cloned().collect();
     if out.is_empty() {
         if let Some(agent) = dm {
@@ -68,11 +70,4 @@ pub fn addressed(agents: &[&str], dm: Option<&str>, body: &str) -> Vec<String> {
     }
     out.dedup();
     out
-}
-
-/// [`addressed`] for a board and channel: the live agents plus that channel's DM target.
-pub fn targets(board: &Board, channel: &Channel, body: &str) -> Vec<String> {
-    let agents: Vec<&str> = board.members.iter().filter(|m| m.kind == "agent").map(|m| m.handle.as_str()).collect();
-    let dm = channel.name.strip_prefix("dm-").filter(|_| channel.dm);
-    addressed(&agents, dm, body)
 }
