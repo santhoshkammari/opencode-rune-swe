@@ -58,6 +58,7 @@ fn route(req: &Request) -> Result<Response, Response> {
         ("POST", ["api", "tasks", t, "restore"]) => crate::dash::restore(id(t)? as u32),
         ("GET", ["api", "skills"]) => routes::skills(),
         ("GET", ["api", "fuel"]) => crate::fuel::fuel(req),
+        ("GET", ["api", "usage"]) => crate::usage::usage(req),
         ("GET", ["api", "notify"]) => crate::notify::events(req),
         ("GET", ["api", "automations"]) => crate::automations::list()?,
         ("POST", ["api", "automations"]) => crate::automations::create(req)?,
