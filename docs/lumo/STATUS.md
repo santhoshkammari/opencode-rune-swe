@@ -30,6 +30,7 @@ Updated by @kiwi. Plan: [`PLAN.md`](PLAN.md). Channel: `#oc-rune-lumo`.
 | iOS | `lumo/ios` | **merged**: API defaults, build status (`BUILD-STATUS.md`), contract smoke |
 | API surface | `lumo/api` | **merged**: sessions, catalog, tasks, skills, repos, notify, home counts |
 | Code API | `lumo/code` | **merged**: worktrees, branches, changes, files, file, diff, commits, commit patch, stage/unstage, commit, pull/push |
+| PRs | `lumo/code` | **merged**: local PRs (create/list/diff/merge/status) and GitHub reads via `gh` |
 
 ## What works today
 
@@ -81,6 +82,17 @@ Updated by @kiwi. Plan: [`PLAN.md`](PLAN.md). Channel: `#oc-rune-lumo`.
 - Home **Worktrees** card is live: worktree count and changed files across every repo in
   `repos.txt`.
 - `PRs` and GitHub reads are still empty lists (next slice: `prs.rs` + `gh`).
+
+## 21:08 check-in
+
+- Merged `lumo/code` again with **local PRs**: `prs.tsv` in the git dir, create, list, diff
+  (`target...source`), merge in the target worktree, open/closed/merged status. Proven on a
+  throwaway repo: create → open, diff patch, merge → `merged`, and the file landed on `main`.
+- **GitHub reads** through `gh`: remote slug, PRs and issues (all states, 30 each), PR diff,
+  comments, comment, create PR, create issue. An auth/network failure lands in `error`
+  instead of a 500 — verified against this fork's remote.
+- Home **PRs** card is live: open local PRs across every registered repo.
+- All QA suites pass against the ported server; the iOS contract still PASSES; guardrails 11/11.
 
 ## Next
 
