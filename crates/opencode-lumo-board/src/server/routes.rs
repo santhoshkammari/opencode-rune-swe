@@ -164,7 +164,7 @@ pub fn counts() -> Response {
         "agents": agents,
         "working": working,
         "mentions": 0,
-        "tasks": crate::tasks::open_count(),
+        "tasks": crate::dash::open_count(),
         "skills": skills_count(),
         "automations": 0,
         "prs": 0,
