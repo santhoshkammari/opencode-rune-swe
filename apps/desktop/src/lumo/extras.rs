@@ -86,3 +86,31 @@ fn rows(text: &str) -> Vec<Vec<String>> {
     }
     out
 }
+
+/// Tokens used in the last 24 hours, cached for a minute: the query scans OpenCode's message
+/// table, so the 2 s Home snapshot must not run it every frame.
+pub fn fuel_tokens() -> i64 {
+    use std::sync::{Mutex, OnceLock};
+    use std::time::{Duration, Instant};
+    static CACHE: OnceLock<Mutex<Option<(Instant, i64)>>> = OnceLock::new();
+    let cell = CACHE.get_or_init(|| Mutex::new(None));
+    let mut guard = cell.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((at, n)) = guard.as_ref() {
+        if at.elapsed() < Duration::from_secs(60) {
+            return *n;
+        }
+    }
+    let n = opencode_lumo_board::fuel::window(24).tokens;
+    *guard = Some((Instant::now(), n));
+    n
+}
+
+/// `88.3M` for a token count, as Lumo prints it.
+pub fn compact(n: i64) -> String {
+    match n {
+        n if n >= 1_000_000_000 => format!("{:.1}B", n as f64 / 1e9),
+        n if n >= 1_000_000 => format!("{:.1}M", n as f64 / 1e6),
+        n if n >= 1_000 => format!("{:.1}K", n as f64 / 1e3),
+        n => n.to_string(),
+    }
+}

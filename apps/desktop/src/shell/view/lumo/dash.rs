@@ -1,9 +1,6 @@
 //! Lumo's Dash (`docs/lumo/PLAN.md` §1.2): today's tasks and the archive, read and written
 //! through the board's `dash.csv` store. One click archives or restores; Enter adds a task.
 
-use std::sync::{Mutex, OnceLock};
-use std::time::{Duration, Instant};
-
 use opencode_i18n::t;
 use opencode_ui::palette::{Pal, kit};
 use rune::{El, TextStyle, Tx, col, row, spacer, text};
