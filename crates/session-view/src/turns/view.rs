@@ -140,7 +140,7 @@ pub fn group<S: TimelineHost>(
     // The arrow shows while the pointer is over the label, and always while open.
     let a = el().key("arrow").w(16.0).h(24.0).ml(2.0).center().child(arrow(p, open));
     trigger = trigger.child(if open || crate::style::hover_none() { a } else { a.group_opacity(0.0, 1.0) });
-    let mut c = col().w_full().child(trigger);
+    let mut c = col().w_full().min_w(0.0).child(trigger);
     if open || shutting {
         // A file header in the steps sticks under the label and the gap under it.
         let top = crate::style::sticky_top();
@@ -607,21 +607,40 @@ pub fn block_row<S: TimelineHost>(
     let placement = super::script_output_for_blocks(blocks, flat);
     match blocks.get(block) {
         Some(super::Block::Group { key, steps, at }) => group(s, p, session, key, steps, at, turn, live, fade, &placement.after_changes).pt(pt),
-        Some(super::Block::Events { key, steps }) => events(s, p, session, key, steps).pt(pt),
+        Some(super::Block::Events { key, steps, .. }) => events(s, p, session, key, steps).pt(pt),
         Some(super::Block::Subagent { step, .. }) => subagent(s, p, session, step).pt(pt),
-        Some(super::Block::Question { id, status, input, metadata }) => crate::question_row::view(s, p, session, id, status, input, metadata).pt(pt),
-        Some(super::Block::Thought { steps, live: thinking, .. }) => {
-            let foot = thought_foot(s, live, live && *thinking, steps);
-            thoughts(s, p, steps, live, live && *thinking, fade).pt(pt).pb((TRIGGER_INSET - foot).max(0.0))
-        }
+        Some(super::Block::Question { id, status, input, metadata, .. }) => crate::question_row::view(s, p, session, id, status, input, metadata).pt(pt),
+        Some(super::Block::Thought { steps, live: thinking, .. }) => thought_row(s, p, steps, live, *thinking, fade, pt),
         Some(super::Block::Calls { kind, steps, .. }) => {
             let after = *kind == Calls::One
                 && steps.first().and_then(Step::tool_ref).is_some_and(|t| placement.after_changes.contains(t.id));
-            let foot = calls_foot(s, session, live, *kind, steps, after, &placement.output_after);
-            calls(s, p, session, *kind, steps, live, after, &placement.output_after).pt(pt).pb((TRIGGER_INSET - foot).max(0.0))
+            calls_row(s, p, session, *kind, steps, live, after, &placement.output_after, pt)
         }
         _ => col(),
     }
+}
+
+/// Standalone thought block with its bottom overhang trim applied (`Block::Thought`).
+pub fn thought_row<S: TimelineHost>(s: &S, p: &Pal, steps: &[Step], live: bool, thinking: bool, fade: f32, pt: f32) -> El {
+    let foot = thought_foot(s, live, live && thinking, steps);
+    thoughts(s, p, steps, live, live && thinking, fade).pt(pt).pb((TRIGGER_INSET - foot).max(0.0))
+}
+
+/// Standalone calls block with its bottom overhang trim applied (`Block::Calls`).
+#[allow(clippy::too_many_arguments)]
+pub fn calls_row<S: TimelineHost>(
+    s: &S,
+    p: &Pal,
+    session: &str,
+    kind: Calls,
+    steps: &[Step],
+    live: bool,
+    after_changes: bool,
+    output_after: &std::collections::HashMap<String, (&str, String)>,
+    pt: f32,
+) -> El {
+    let foot = calls_foot(s, session, live, kind, steps, after_changes, output_after);
+    calls(s, p, session, kind, steps, live, after_changes, output_after).pt(pt).pb((TRIGGER_INSET - foot).max(0.0))
 }
 
 /// Calls on their own row (`AssistantContent`, `SessionReadToolGroup`, `FileGroup`), drawn as

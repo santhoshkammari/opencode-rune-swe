@@ -3,6 +3,7 @@
 //! `+` attach button, and instant Send / Stop button with `stop_glyph_swap()`.
 
 pub mod attachments;
+mod field_menu;
 pub use opencode_runtime::composer_mode as mode;
 pub use opencode_ui::prompt_history as history;
 
@@ -34,14 +35,17 @@ pub const SHELL_PROMPT: TextStyle = TextStyle::new(13.0, 440.0).mono().lh(20.0).
 pub fn land<S: TimelineHost>(s: &mut S, session: &str, local: &str, from: &str, tx: &mut Tx) {
     if s.ends().at_end(session) {
         tx.motion(opencode_ui::roll::SLIDE);
+        tx.follow_edge();
         if s.smooth_timeline() {
             tx.unclipped_flights();
         }
-        let gate = s.working_state().fades.pending_gate.clone();
+        let gate = s.working_state().fades.launch(local);
         tx.launch_gated(from, format!("u-{local}/bubble"), gate);
     } else {
         // Re-attach follow immediately alongside the instant jump so a same-tick settle cannot
-        // snap back to the old scrolled-up anchor (`interaction.ts:183-199`).
+        // snap back to the old scrolled-up anchor (`interaction.ts:183-199`). The cut is one
+        // instant change, so nothing (the status line's match) flies across it.
+        tx.instant();
         s.ends_mut().set_at_end(session, true);
         tx.scroll_to_bottom_instant(format!("scroll-{session}"));
     }
@@ -51,10 +55,11 @@ pub fn land<S: TimelineHost>(s: &mut S, session: &str, local: &str, from: &str, 
 pub fn land_in_place<S: TimelineHost>(s: &mut S, session: &str, local: &str, from: &str, tx: &mut Tx) {
     if s.ends().at_end(session) {
         tx.motion(opencode_ui::roll::SLIDE);
+        tx.follow_edge();
         if s.smooth_timeline() {
             tx.unclipped_flights();
         }
-        let gate = s.working_state().fades.pending_gate.clone();
+        let gate = s.working_state().fades.launch(local);
         tx.launch_gated(from, format!("u-{local}/bubble"), gate);
     }
 }
@@ -644,7 +649,14 @@ pub fn composer_in<S: ComposerHost>(s: &S, p: &Pal, scope: &str) -> El {
                                             .fill(composer_fill(p).alpha(0.92))
                                             .child(text(gt.to_owned()).font(TextStyle::new(12.0, 440.0).lh(18.0)).color(ghost_color(kind)).truncate())
                                     });
-                                    col().key("editor-pad").w_full().pr(SCROLLBAR).child(
+                                    // While the field springs open to new lines its layout already
+                                    // holds them, so the scroll fade sees nothing hidden and the
+                                    // moving bottom edge would slice them: `prompt-clip` feathers
+                                    // that edge over the field's own 8 pt bottom padding, empty at
+                                    // rest. A node fades only its descendants (Rune's
+                                    // `paint/build/finish.rs`), so the fade sits on a wrapper; the
+                                    // ghost text beside it and the scroll bar stay whole.
+                                    col().key("editor-pad").w_full().pr(SCROLLBAR).child(col().key("prompt-clip").w_full().clip_fade_linear(0.0, 0.0, 0.0, 8.0).child(
                                         named_prompt(s, prompt_dir(
                                             crate::style::field(
                                                 s.composer_edit(),
@@ -670,6 +682,7 @@ pub fn composer_in<S: ComposerHost>(s: &S, p: &Pal, scope: &str) -> El {
                                         .on_edit(S::composer_edit_mut)
                                         .pill_style(mention_pill_style(p))
                                         .on_pill_secondary(S::composer_on_pill_secondary)
+                                        .field_menu(field_menu::build::<S>, field_menu::pick::<S>)
                                         .on_input_change(S::composer_on_change)
                                         .on_input_key(S::composer_on_key)
                                         .on_input_paste(attachments::paste::<S>)
@@ -682,7 +695,7 @@ pub fn composer_in<S: ComposerHost>(s: &S, p: &Pal, scope: &str) -> El {
                                                 s.composer_send(tx);
                                             }
                                         }),
-                                    )
+                                    ))
                                     .children(ghost_overlay)
                                 },
                     )),

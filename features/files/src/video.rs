@@ -37,6 +37,11 @@ pub fn is_open_web_video(path: &str) -> bool {
 /// via `Authorization` HTTP headers (never `auth_token` query parameters).
 pub fn remote_read_request(directory: &str, path: &str) -> (String, String) {
     use opencode_search::query::{encode_fs_path, percent_encode};
+    // A machine's file streams over the server's machine route, wherever the server is.
+    if let Some(p) = opencode_kit::machine_path::parse(path) {
+        let ext = opencode_kit::path::basename(p.path).rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+        return (opencode_kit::client::machine_file_route(path), ext);
+    }
     // Outside-workspace absolute paths are read with their own parent folder as the Location
     // (`packages/app/src/workspaces/files/model.tsx:169-175`, `features/files/src/data.rs:97-102`).
     let (directory, rel) = if let Some(rel) = opencode_kit::path::strip_dir(path, directory) {
@@ -69,6 +74,10 @@ pub fn source(server: Option<&opencode_kit::client::Server>, directory: &str, pa
         let (req, _) = remote_read_request(directory, path);
         s.stream_url(&req)
     };
+    // A machine's file is on no disk here, local server or not.
+    if crate::data::is_machine_file(path) {
+        return server.and_then(stream_url);
+    }
     #[cfg(target_arch = "wasm32")]
     {
         return server.and_then(stream_url);
@@ -83,8 +92,20 @@ pub fn source(server: Option<&opencode_kit::client::Server>, directory: &str, pa
     }
 }
 
+/// Mark a ticketed machine-file stream URL stale one minute before expiry so reloads near the
+/// deadline fetch a working ticket (`packages/app/src/workspaces/files/model.tsx:239,254`, `opencode#68279`).
+const TICKET_REFRESH_MARGIN_MS: u64 = 60_000;
+
+/// Resolved media source for an authenticated remote video: either a signed ticket stream URL
+/// (for paired-machine files, `opencode#68279`) or an authenticated `TempMediaFile` download.
 #[cfg(not(target_arch = "wasm32"))]
-type AuthVideoDone = (String, String, u64, Result<opencode_kit::client::TempMediaFile, String>);
+pub(crate) enum AuthVideoSource {
+    Stream { url: String, expires_ms: Option<u64> },
+    Temp(opencode_kit::client::TempMediaFile),
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+type AuthVideoDone = (String, String, u64, Result<AuthVideoSource, String>);
 
 /// Lifecycle of one authenticated remote video download.
 #[cfg(not(target_arch = "wasm32"))]
@@ -196,11 +217,24 @@ impl AuthVideoDownloads {
         let (req, ext) = remote_read_request(directory, path);
         let sid_owned = sid.to_owned();
         let path_owned = path.to_owned();
+        let is_machine = crate::data::is_machine_file(path);
         let tx = self.tx.clone();
         if std::thread::Builder::new()
             .name("opencode-auth-video".into())
             .spawn(move || {
-                let res = srv.download_media_temp(&req, &ext);
+                // Paired-machine videos on password-protected servers stream via signed ticket URLs
+                // when supported, falling back to full authenticated download on failure (`opencode#68279`).
+                let res = if is_machine
+                    && let Ok(ticket) = srv.machine_file_ticket(&path_owned)
+                    && srv.head_ticket_ok(&ticket.url)
+                {
+                    Ok(AuthVideoSource::Stream {
+                        url: ticket.url,
+                        expires_ms: ticket.expires.map(|ms| ms.saturating_sub(TICKET_REFRESH_MARGIN_MS)),
+                    })
+                } else {
+                    srv.download_media_temp(&req, &ext).map(AuthVideoSource::Temp)
+                };
                 let _ = tx.send((sid_owned, path_owned, attempt, res));
                 if let Some(w) = waker {
                     w();
@@ -320,6 +354,9 @@ pub struct FileVideo {
     reported: Cell<Option<Presentation>>,
     /// The timeline under a drag: the clip time it points at.
     scrub: Cell<Scrub>,
+    /// Unix epoch ms when a signed ticket URL becomes stale (1 minute before expiry), so the next
+    /// plain load fetches a fresh ticket while keeping an already-open player visible (`opencode#68279`).
+    ticket_expires_ms: Option<u64>,
     /// Keeps an authenticated remote download alive on disk until this player drops.
     #[cfg(not(target_arch = "wasm32"))]
     _temp_file: Option<opencode_kit::client::TempMediaFile>,
@@ -340,9 +377,18 @@ impl FileVideo {
             time_update: Cell::default(),
             reported: Cell::default(),
             scrub: Cell::new(Scrub::Idle),
+            ticket_expires_ms: None,
             #[cfg(not(target_arch = "wasm32"))]
             _temp_file: None,
         }
+    }
+
+    /// A streamed clip authorized by a signed machine-file ticket that goes stale at `expires_ms`.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn with_ticket(url: &str, expires_ms: Option<u64>, waker: Option<rune::Waker>) -> FileVideo {
+        let mut clip = Self::new(url, waker);
+        clip.ticket_expires_ms = expires_ms;
+        clip
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -351,6 +397,26 @@ impl FileVideo {
         let mut clip = Self::new(&path, waker);
         clip._temp_file = Some(temp);
         Some(clip)
+    }
+
+    /// Whether this clip's signed ticket URL has reached its refresh margin and should be re-issued
+    /// on the next plain load (`content.expired`, `opencode#68279`).
+    pub fn ticket_expired(&self) -> bool {
+        let Some(expires_ms) = self.ticket_expires_ms else {
+            return false;
+        };
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .ok()
+                .is_some_and(|d| d.as_millis() as u64 >= expires_ms)
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = expires_ms;
+            false
+        }
     }
 
     /// It can't play (Desktop's `decode.failed`).
@@ -515,11 +581,14 @@ fn video_mut<'a>(host: &'a mut dyn FilesHost, sid: &str, path: &str) -> Option<&
 
 /// Folds each open video's playback into its overlay, and moves a playing one's time on.
 pub fn poll(host: &mut dyn FilesHost, tx: &mut Tx) -> bool {
-    let mut instant_changed = false;
+    let mut loaded_changed = false;
     #[cfg(not(target_arch = "wasm32"))]
     while let Some((sid, path, attempt, res)) = host.files().auth_videos.take() {
         let waker = host.files().waker.clone();
-        let clip = res.ok().and_then(|temp| FileVideo::with_temp(temp, waker));
+        let clip = res.ok().and_then(|src| match src {
+            AuthVideoSource::Stream { url, expires_ms } => Some(FileVideo::with_ticket(&url, expires_ms, waker)),
+            AuthVideoSource::Temp(temp) => FileVideo::with_temp(temp, waker),
+        });
         let effect = host.files_mut().auth_videos.land(&sid, &path, attempt, clip.is_some());
         if !host.files().sessions.contains_key(&sid) {
             continue;
@@ -534,7 +603,7 @@ pub fn poll(host: &mut dyn FilesHost, tx: &mut Tx) -> bool {
                     doc.set_binary(0);
                     ws.docs.insert(path.clone(), doc);
                     ws.videos.insert(path, clip);
-                    instant_changed = true;
+                    loaded_changed = true;
                 }
             }
             AuthVideoEffect::FallbackRead => {
@@ -542,16 +611,16 @@ pub fn poll(host: &mut dyn FilesHost, tx: &mut Tx) -> bool {
                     ws.docs.insert(path.clone(), wrap.doc(&path, ""));
                 }
                 crate::ops::read_file(host, &sid, &path, true);
-                instant_changed = true;
+                loaded_changed = true;
             }
             AuthVideoEffect::None | AuthVideoEffect::Spawn { .. } => {}
         }
     }
     if host.files().sessions.values().all(|ws| ws.videos.is_empty()) {
-        if instant_changed {
-            tx.instant();
+        if loaded_changed {
+            tx.animated();
         }
-        return instant_changed;
+        return loaded_changed;
     }
     let now = tx.clock();
     let mut overlay_changed = false;
@@ -576,12 +645,12 @@ pub fn poll(host: &mut dyn FilesHost, tx: &mut Tx) -> bool {
     if overlay_changed || state_changed {
         host.touch_files();
     }
-    if overlay_changed {
+    if overlay_changed || state_changed || loaded_changed {
+        // Playback ticks must not snap another feature's motion in the same frame.
+        // The time and scrubber keep their immediate updates in the controls subtree.
         tx.animated();
-    } else if state_changed || instant_changed {
-        tx.instant();
     }
-    overlay_changed || state_changed || instant_changed
+    overlay_changed || state_changed || loaded_changed
 }
 
 /// Toggles play/pause for the video at `(sid, path)`; returns `true` if a live video was toggled.

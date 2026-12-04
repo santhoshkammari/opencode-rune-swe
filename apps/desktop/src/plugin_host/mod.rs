@@ -94,6 +94,7 @@ pub fn surfaces_version(app: &App) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::hash::DefaultHasher::new();
     epoch().hash(&mut h);
+    crate::files::view::tree_width_generation().hash(&mut h);
     crate::updater::revision(app).hash(&mut h);
     app.plugins.titlebar_hover.hash(&mut h);
     app.plugins.titlebar_drops.hash(&mut h);
@@ -128,6 +129,9 @@ pub struct Plugin {
     pub trust: Trust,
     pub hot: Hot,
     pub half: Rc<Half>,
+    /// Optional precompiled module bundle prepared by batch cold boot (`boot::adopt`), consumed
+    /// once on start and cleared on reload so disk reloads always recompile fresh.
+    pub precompiled: Option<rune_psychoscript::Compiled>,
 }
 
 impl Plugin {
@@ -258,6 +262,8 @@ pub struct PluginHost {
     pub(crate) panel_listed: RefCell<HashMap<(String, String, String), panels::Listed>>,
     /// Per-window cache of each session's last step with token usage (`services::session`).
     pub(crate) last_usage: RefCell<HashMap<String, services::CachedUsage>>,
+    /// Per-window bulk `Sessions.Changed` / `Dep::Sessions` sweep cache shared across VMs.
+    pub(crate) session_sweep: RefCell<services::CachedSessionSweep>,
     /// Display scale of the panel currently rendering (`ui.terminalSurface`, `ui.browserSurface`).
     pub(crate) panel_scale: PanelScale,
     /// Logical width of the panel currently rendering (`PanelViewCtx.pane_size.0`); `0.0` outside a render.

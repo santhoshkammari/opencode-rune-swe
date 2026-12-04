@@ -18,7 +18,11 @@ impl App {
             let _ = self.pinned_local_root(&dir);
         }
         if self.opening.as_ref().is_some_and(|o| o.id == id) { return; }
-        let held = self.pages.has_pool() && self.route != Route::here(id.to_owned());
+        // A warm transcript is already readable. An evicted thumbnail must not hold the
+        // previous tab on screen while its pixels decode again. Like Desktop's
+        // `session/timeline/sync-machine.ts`, only the initial sync needs a loading state.
+        let held = self.pages.has_pool() && !self.transcripts.contains_key(id)
+            && self.route != Route::here(id.to_owned()) && !self.queue.starts.has(id);
         if self.route != Route::here(id.to_owned()) { crate::telemetry::open_begin(id, held); }
         if held {
             self.begin_open(id, tx);
@@ -192,11 +196,15 @@ impl App {
         if let Some(dir) = dir {
             crate::subagents::shells::list(self, &dir);
         }
-        if let Route::Session { id, .. } = (*self.route).clone() {
+        if let Route::Session { id, .. } = (*self.route).clone()
+            && !self.queue.starts.has(&id)
+        {
             crate::subagents::jobs::list(self, &id);
         }
         let Source::Live { requests: Some(r), .. } = &*self.source else { return };
-        if let Route::Session { id, .. } = (*self.route).clone() {
+        if let Route::Session { id, .. } = (*self.route).clone()
+            && !self.queue.starts.has(&id)
+        {
             r.send(Request::Inbox(id.clone())).ok();
             self.list_children(&id);
             self.read_open_requests(&id);
