@@ -39,6 +39,16 @@ i18n key row. Never move, rename or restructure upstream code; never change exis
 behaviour. If a diff to an upstream-owned file is longer than a few lines, the code is in
 the wrong place.
 
+## Build loop
+
+- Iterate: `cargo build --profile dev-fast -p opencode-desktop --no-default-features --features knobs`
+  (~15 min the first time, then about a minute per change), or `scripts/dev-fast.sh` to launch
+  with `--live --plugin-hot`. Frontier edits land in a plugin, where they need no rebuild at all.
+- Release: `cargo build --release -p opencode-desktop` is fat LTO at `codegen-units = 1` —
+  upstream's own note says 25–60 min. Use it only for a cut, never while iterating.
+- Install (no sudo): `/tmp/opencode/install-swe.sh` copies the binary to `~/.local/bin/opencode-rune-swe`
+  with an "OpenCode (Rune) SWE" menu entry.
+
 ## Merge protocol
 
 - `origin` = our fork (`santhoshkammari/opencode-rune-swe`), `upstream` = `anomalyco/opencode-rune`.
@@ -58,6 +68,8 @@ On top of `upstream/dev` we edit no upstream file except these, and only by addi
 | `apps/desktop/src/shell/nav/route.rs` | our page variants (`Route::Channels`, `LumoHome`, `Kiwi`, …) |
 | `apps/desktop/src/shell/navigation/list.rs` | the 3 Lumo buttons in the action column |
 | `apps/desktop/src/shell/navigation/source.rs` | the route → sidebar-selection arm |
+| `apps/desktop/src/shell/view/titlebar.rs` | one nav button (top tabs) |
+| `apps/desktop/src/shell/view/sidebar.rs` | the same three rows in the side-tabs sidebar |
 | `apps/desktop/src/shell/view/mod.rs`, `kernel.rs`, `app.rs`, `lib.rs` | one dispatch / registration line |
 | root `Cargo.toml` | our workspace members |
 
