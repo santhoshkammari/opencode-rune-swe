@@ -49,6 +49,11 @@ pub fn view(s: &App, p: &Pal) -> El {
             Route::Kiwi => "Kiwi".to_owned(),
             Route::Agents => "Agents".to_owned(),
             Route::Dash => "Dash".to_owned(),
+            Route::Code => "Code".to_owned(),
+            Route::Prs => "PRs".to_owned(),
+            Route::Usage => "Usage".to_owned(),
+            Route::Skills => "Skills".to_owned(),
+            Route::Chat => "Chat".to_owned(),
             Route::Draft(_) => "New session".to_owned(),
             Route::Session { id, .. } => s.session(id).map_or(id.clone(), |x| x.title.chars().take(18).collect()),
         };

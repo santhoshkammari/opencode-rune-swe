@@ -302,12 +302,6 @@ fn shell(s: &App, cx: &mut Cx<App>) -> El {
             Route::Skills => lumo::skills(s, p),
             Route::Chat => lumo::chat(s, p),
             Route::Agents => lumo::agents(s, p),
-            Route::Dash => lumo::dash(s, p),
-            Route::Code => lumo::code(s, p),
-            Route::Prs => lumo::prs(s, p),
-            Route::Usage => lumo::usage(s, p),
-            Route::Skills => lumo::skills(s, p),
-            Route::Chat => lumo::chat(s, p),
             Route::Session { id, .. } => session_page(s, p, id),
             Route::Draft(_) => draft_page(s, p, panel_sz.0),
         } })
