@@ -47,15 +47,11 @@ pub(crate) fn home(s: &App, p: &Pal) -> El {
     let mut page = col().key("lumo-home").w_full().h_full().min_h(0.0).px(24.0).pt(28.0).pb(28.0).gap(22.0);
     page = page.child(header(&snap, p));
 
-    let mut rows = col().key("lumo-home-grid").w_full().max_w(GRID_MAX_W).gap(CARD_GAP);
-    for chunk in cards.chunks(4) {
-        let mut line = row().w_full().gap(CARD_GAP).min_h(0.0);
-        for card in chunk {
-            line = line.child(card_el(card, s, p));
-        }
-        rows = rows.child(line);
+    let mut line = row().key("lumo-home-grid").w_full().max_w(GRID_MAX_W).gap(CARD_GAP).min_h(0.0);
+    for card in &cards {
+        line = line.child(card_el(card, s, p));
     }
-    page = page.child(rows);
+    page = page.child(line);
     page.child(channels(&snap, s, p))
 }
 
