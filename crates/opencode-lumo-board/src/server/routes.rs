@@ -173,35 +173,9 @@ pub fn counts() -> Response {
     }))
 }
 
-/// `GET /api/skills`: SKILL.md files in the workspace, by name.
+/// `GET /api/skills`: SKILL.md files in the workspace, with frontmatter.
 pub fn skills() -> Response {
-    use std::path::Path;
-    fn walk(dir: &Path, out: &mut Vec<Value>) {
-        let Ok(rd) = std::fs::read_dir(dir) else { return };
-        for e in rd.flatten() {
-            let p = e.path();
-            if p.is_dir() {
-                walk(&p, out);
-            } else if p.file_name().is_some_and(|n| n == "SKILL.md") {
-                let text = std::fs::read_to_string(&p).unwrap_or_default();
-                let field = |key: &str| {
-                    text.strip_prefix("---")
-                        .and_then(|t| t.split("\n---").next())
-                        .and_then(|body| body.lines().find_map(|l| l.strip_prefix(&format!("{key}:"))))
-                        .map(|v| v.trim().trim_matches('"').to_string())
-                        .unwrap_or_default()
-                };
-                let dir_name = p.parent().and_then(|d| d.file_name()).map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-                let name = Some(field("name")).filter(|n| !n.is_empty()).unwrap_or(dir_name);
-                out.push(json!({ "name": name, "description": field("description"), "path": p.display().to_string() }));
-            }
-        }
-    }
-    let root = crate::dirs::workspace().join("opencode");
-    let mut out = Vec::new();
-    walk(&root.join("skills"), &mut out);
-    walk(&root.join("workflows"), &mut out);
-    Response::ok(json!(out))
+    Response::ok(crate::skills::json(&crate::skills::list()))
 }
 
 fn skills_count() -> i64 {

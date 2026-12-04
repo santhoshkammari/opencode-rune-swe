@@ -8,11 +8,23 @@ use serde_json::json;
 use crate::convo::{self, Note};
 use crate::server::http::{Request, Response};
 
-fn chat_dir() -> PathBuf {
+pub fn chat_dir() -> PathBuf {
     crate::dirs::state_dir().join("chat")
 }
 
 const CHAT_KEY: &str = "chat";
+
+/// The chat's notes, for the desktop page.
+pub fn notes() -> Vec<Note> {
+    convo::load(&chat_dir(), CHAT_KEY)
+}
+
+/// Append the human's message and start the reply thread (the phone's POST does the same).
+pub fn send(body: &str) -> Result<Vec<Note>, String> {
+    let notes = convo::add(&chat_dir(), CHAT_KEY, crate::HUMAN, body)?;
+    spawn_reply(notes.clone());
+    Ok(notes)
+}
 
 /// `GET /api/chat`.
 pub fn chat() -> Response {

@@ -25,6 +25,7 @@ pub mod remote;
 pub mod rewrite;
 pub mod schema;
 pub mod server;
+pub mod skills;
 pub mod session;
 pub mod store;
 pub mod tools;
