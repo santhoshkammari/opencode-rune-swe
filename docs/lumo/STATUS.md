@@ -181,10 +181,11 @@ ported server.
 |---|---|
 | `cargo build --release -p opencode-desktop` | **PASS**, 9m24s, 145 MB binary |
 | `bash scripts/guardrails.sh` | **11/11** |
-| `qa/run.sh` vs ported server | **board, agents, code, media, dash, nav all PASS** |
+| `qa/run.sh` vs ported server | **board, agents, code, media, dash, ui, nav all PASS** |
 | `ios/scripts/smoke_api.py` vs ported server | **PASS** (10 GETs) |
 | Phone API gaps | **none** |
 | `dev` pushed and clean | **yes** |
+| Desktop pages | **Code, PRs, Usage, Skills, Chat built and routed** |
 | iOS native build | environment-blocked: no xtool/Swift on this host (`ios/BUILD-STATUS.md`); contract smoke is the iOS check |
 
 ## Port complete
