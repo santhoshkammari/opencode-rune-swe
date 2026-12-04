@@ -49,8 +49,27 @@ the wrong place.
 - Commits: `swe(<area>): <what>`, one logical change each, no AI attribution.
 - Guardrails before pushing: `scripts/guardrails.sh`.
 
-## Known hotspots (clean these up as we touch them)
+## Our patch surface (keep it this small)
 
-- `apps/desktop/src/shell/navigation/{list,view_model}.rs` — the sidebar port edited these, so
-  merging `upstream/dev` conflicts there today (checked 5 Dec 2026 with `git merge-tree`).
-  A sidebar entry should be a registration in our layer, not an edit to their nav files.
+On top of `upstream/dev` we edit no upstream file except these, and only by adding:
+
+| File | What we add |
+| --- | --- |
+| `apps/desktop/src/shell/nav/route.rs` | our page variants (`Route::Channels`, `LumoHome`, `Kiwi`, …) |
+| `apps/desktop/src/shell/navigation/list.rs` | the 3 Lumo buttons in the action column |
+| `apps/desktop/src/shell/navigation/source.rs` | the route → sidebar-selection arm |
+| `apps/desktop/src/shell/view/mod.rs`, `kernel.rs`, `app.rs`, `lib.rs` | one dispatch / registration line |
+| root `Cargo.toml` | our workspace members |
+
+Everything else is ours: `features/`, `apps/desktop/src/shell/view/lumo/`, `apps/desktop/src/lumo/`,
+`crates/opencode-lumo*`, `plugins/lumo-board/`, `ios/`, `qa/`.
+
+A new page is a new file under `view/lumo/`, never a rewrite of a core screen. When a merge
+wants to touch the same lines as us in an upstream file, prefer moving our code out of that
+file over hand-resolving the conflict again.
+
+## Merge log
+
+- 5 Dec 2026 — merged `upstream/dev` (129 commits). Two conflicts, both in navigation
+  (`list.rs`, `source.rs`), because upstream rewrote the nav this cycle. Resolved by re-adding
+  our 3 buttons over the new action column and moving our selection arm to `source.rs`.
