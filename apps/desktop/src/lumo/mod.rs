@@ -24,6 +24,20 @@ pub struct LumoUi {
     pub draft: TextEdit,
     pub dash_draft: TextEdit,
     pub dash_archive: bool,
+    // Code page
+    pub code_repo: String,
+    pub code_tree: String,
+    pub code_path: String,
+    pub code_message: TextEdit,
+    // PRs page
+    pub prs_repo: String,
+    pub prs_selected: Option<u32>,
+    // Usage page
+    pub usage_hours: i64,
+    // Skills page
+    pub skills_selected: String,
+    // Lumo chat page
+    pub chat_draft: TextEdit,
 }
 
 pub static LUMO_UI: Slot<LumoUi> = Slot::new();
