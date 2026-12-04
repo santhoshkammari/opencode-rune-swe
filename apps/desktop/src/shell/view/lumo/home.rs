@@ -1,30 +1,32 @@
-//! Lumo's Home: the 4×4 grid from `lumo-rune`'s `home_view.rs`, rebuilt with Rune and OpenCode's
-//! palette (`docs/lumo/PLAN.md` §1.4). OpenCode's own Home keeps its route and content; only its
-//! sidebar label became Other.
+//! SWE Home: the iPhone app's home (`ios/LumoPhone/Sources/LumoPhone/SlackHome.swift`) rebuilt
+//! with Rune — a 4 × 2 tile grid over the board's channels. OpenCode's own Home keeps its route
+//! and content; this page is reached from the sidebar's Home row and the titlebar's SWE button.
 //!
-//! Every card is a real control: the board-backed ones show live counts from
-//! [`crate::lumo::snapshot`], and every card routes somewhere.
+//! Every tile is a real control: the board-backed ones show live counts from
+//! [`crate::lumo::snapshot`], and every tile routes somewhere.
 
 use opencode_i18n::t;
 use opencode_ui::palette::Pal;
-use rune::{El, TextStyle, Tx, col, row, text};
+use rune::{El, Icon, TextStyle, Tx, col, row, spacer, text};
+use rune_theme_opencode::icons as ic;
 
 use crate::lumo::Snapshot;
 use crate::view::{UI, UI_MED, UI_SMALL};
 use crate::{App, Route};
 
 const CARD_PAD: f32 = 14.0;
-const CARD_GAP: f32 = 12.0;
+const CARD_GAP: f32 = 10.0;
 const GRID_MAX_W: f32 = 1056.0;
-const LABEL: TextStyle = TextStyle::new(11.0, 470.0).lh(15.0).tracking(0.02);
-const NUMBER: TextStyle = TextStyle::new(26.0, 560.0).lh(30.0).tracking(-0.02);
+const CARD_H: f32 = 106.0;
+const LABEL: TextStyle = TextStyle::new(15.0, 520.0).lh(20.0);
+const SECTION: TextStyle = TextStyle::new(13.0, 620.0).lh(18.0).tracking(0.02);
 
-/// One card in the grid.
+/// One tile in the grid, the shape the iPhone app draws: icon, label, then its measure.
 struct Card {
     key: &'static str,
     label: &'static str,
     value: String,
-    hint: String,
+    icon: &'static Icon,
     go: Route,
 }
 
@@ -41,23 +43,24 @@ pub(crate) fn home(s: &App, p: &Pal) -> El {
             .child(text(format!("board: {e}")).font(UI_SMALL).color(p.faint));
     }
 
-    let cards = cards(&snap, s);
-    let mut grid = col().key("lumo-home").w_full().h_full().min_h(0.0).px(24.0).pt(28.0).pb(28.0).gap(16.0);
-
-    grid = grid.child(header(&snap, s, p));
+    let cards = cards(&snap);
+    let mut page = col().key("lumo-home").w_full().h_full().min_h(0.0).px(24.0).pt(28.0).pb(28.0).gap(22.0);
+    page = page.child(header(&snap, p));
 
     let mut rows = col().key("lumo-home-grid").w_full().max_w(GRID_MAX_W).gap(CARD_GAP);
     for chunk in cards.chunks(4) {
         let mut line = row().w_full().gap(CARD_GAP).min_h(0.0);
         for card in chunk {
-            line = line.child(card_el(card, p));
+            line = line.child(card_el(card, s, p));
         }
         rows = rows.child(line);
     }
-    grid.child(rows)
+    page = page.child(rows);
+    page.child(channels(&snap, s, p))
 }
 
-fn header(snap: &Snapshot, _s: &App, p: &Pal) -> El {
+/// The page's title and the one line under it, as the phone draws above its tiles.
+fn header(snap: &Snapshot, p: &Pal) -> El {
     let summary = if snap.unread == 0 {
         t!("rune.lumo.home.allRead").to_string()
     } else {
@@ -72,33 +75,31 @@ fn header(snap: &Snapshot, _s: &App, p: &Pal) -> El {
             row()
                 .gap(8.0)
                 .child(text(summary).font(UI_SMALL).color(p.muted))
-                .child(text(format!("{} {} · {} {}", snap.agents, t!("rune.lumo.card.agents"), snap.working, t!("rune.lumo.card.working"))).font(UI_SMALL).color(p.faint)),
+                .child(
+                    text(format!("{} {} · {} {}", snap.agents, t!("rune.lumo.card.agents"), snap.working, t!("rune.lumo.card.working")))
+                        .font(UI_SMALL)
+                        .color(p.faint),
+                ),
         )
 }
 
-fn cards(snap: &Snapshot, s: &App) -> Vec<Card> {
-    let n = |v: i64| v.to_string();
+/// The phone's eight tiles, in its order: Agents, To-dos, PRs, Code, Usage, Fuel, Skills, Auto.
+fn cards(snap: &Snapshot) -> Vec<Card> {
+    let plural = |n: i64, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
     vec![
-        Card { key: "unread", label: t!("rune.lumo.card.unread"), value: n(snap.unread), hint: "Channels".into(), go: Route::Channels },
-        Card { key: "channels", label: t!("rune.lumo.card.channels"), value: n(snap.channels), hint: "Channels".into(), go: Route::Channels },
-        Card { key: "dms", label: t!("rune.lumo.card.dms"), value: n(snap.dms), hint: "Kiwi".into(), go: Route::Kiwi },
-        Card { key: "agents", label: t!("rune.lumo.card.agents"), value: n(snap.agents), hint: "Agents".into(), go: Route::Agents },
-        Card { key: "working", label: t!("rune.lumo.card.working"), value: n(snap.working), hint: "Channels".into(), go: Route::Channels },
-        Card { key: "idle", label: t!("rune.lumo.card.idle"), value: n((snap.agents - snap.working).max(0)), hint: "Kiwi".into(), go: Route::Kiwi },
-        Card { key: "sessions", label: t!("rune.lumo.card.sessions"), value: n(s.tabs.len() as i64), hint: "Other".into(), go: Route::Home },
-        Card { key: "worktrees", label: t!("rune.lumo.card.worktrees"), value: n(snap.worktrees), hint: format!("{} repos · {} changed", snap.repos, snap.dirty_files), go: Route::Code },
-        Card { key: "prs", label: t!("rune.lumo.card.prs"), value: n(snap.prs), hint: "Local".into(), go: Route::Prs },
-        Card { key: "tasks", label: t!("rune.lumo.card.tasks"), value: format!("{} / {}", snap.tasks_today, snap.tasks_open), hint: "Dash".into(), go: Route::Dash },
-        Card { key: "automations", label: t!("rune.lumo.card.automations"), value: n(crate::lumo::extras::automations_active()), hint: "active".into(), go: Route::Automations },
-        Card { key: "usage", label: t!("rune.lumo.card.usage"), value: n(crate::lumo::extras::usage_providers()), hint: "providers".into(), go: Route::Usage },
-        Card { key: "fuel", label: t!("rune.lumo.card.fuel"), value: crate::lumo::extras::compact(crate::lumo::extras::fuel_tokens()), hint: "tokens 24h".into(), go: Route::Usage },
-        Card { key: "skills", label: t!("rune.lumo.card.skills"), value: n(snap.skills), hint: "workspace".into(), go: Route::Skills },
-        Card { key: "chat", label: t!("rune.lumo.card.chat"), value: "Lumo".into(), hint: "chat".into(), go: Route::Chat },
-        Card { key: "system", label: t!("rune.lumo.card.system"), value: "Open".into(), hint: "Settings".into(), go: Route::Home },
+        Card { key: "agents", label: "Agents", value: plural(snap.working, "working", "working"), icon: &ic::BRAIN, go: Route::Agents },
+        Card { key: "tasks", label: "To-dos", value: plural(snap.tasks_open, "item", "items"), icon: &ic::CIRCLE_CHECK, go: Route::Dash },
+        Card { key: "prs", label: "PRs", value: format!("{} open", snap.prs), icon: &ic::BRANCH, go: Route::Prs },
+        Card { key: "code", label: "Code", value: plural(snap.dirty_files, "change", "changes"), icon: &ic::CODE_LINES, go: Route::Code },
+        Card { key: "usage", label: "Usage", value: "Limits".into(), icon: &ic::WINDOW_ANALYTICS, go: Route::Usage },
+        Card { key: "fuel", label: "Fuel", value: crate::lumo::extras::compact(crate::lumo::extras::fuel_tokens()), icon: &ic::WAVEFORM, go: Route::Usage },
+        Card { key: "skills", label: "Skills", value: plural(snap.skills, "skill", "skills"), icon: &ic::POST_SKILL, go: Route::Skills },
+        Card { key: "auto", label: "Auto", value: format!("{} running", crate::lumo::extras::automations_active()), icon: &ic::OUTLINE_ROTATE_CLOCKWISE, go: Route::Automations },
     ]
 }
 
-fn card_el(card: &Card, p: &Pal) -> El {
+fn card_el(card: &Card, s: &App, p: &Pal) -> El {
+    let open = *s.route == card.go && !s.settings_open();
     let go = card.go.clone();
     col()
         .key(format!("lumo-card-{}", card.key).leak())
@@ -106,20 +107,76 @@ fn card_el(card: &Card, p: &Pal) -> El {
         .grow(1.0)
         .shrink()
         .min_w(0.0)
-        .h(104.0)
-        .px(CARD_PAD).py(CARD_PAD)
+        .h(CARD_H)
+        .px(CARD_PAD)
+        .py(CARD_PAD)
         .gap(2.0)
-        .radius(12.0)
-        .fill(p.layer1)
-        .border(1.0, p.border_muted)
+        .radius(16.0)
+        .fill(if open { p.layer2 } else { p.layer1 })
+        .border(1.0, if open { p.q.border_strong } else { p.border_muted })
         .hover(p.hover)
         .press(p.pressed)
         .on_press_tx(move |s: &mut App, tx: &mut Tx| {
             s.close_settings();
+            *s.opening = None;
             *s.route = go.clone();
             tx.instant();
         })
-        .child(text(card.label).font(LABEL).color(p.faint))
-        .child(text(card.value.clone()).font(NUMBER).color(p.text))
-        .child(text(card.hint.clone()).font(UI_SMALL).color(p.icon_faint))
+        .child(rune::icon(card.icon, 20.0).color(if open { p.text } else { p.icon_muted }))
+        .child(spacer())
+        .child(text(card.label).font(LABEL).color(p.text))
+        .child(text(card.value.clone()).font(UI_SMALL).color(p.faint))
+}
+
+/// Channels under the grid, the phone's "Channels" section: a header and one row per channel.
+fn channels(snap: &Snapshot, s: &App, p: &Pal) -> El {
+    let mut list = col().key("lumo-home-channels").w_full().max_w(GRID_MAX_W).gap(1.0);
+    list = list.child(
+        row()
+            .key("lumo-home-channels-head")
+            .w_full()
+            .h(34.0)
+            .gap(8.0)
+            .center_y()
+            .child(text("#").font(UI_MED).color(p.faint))
+            .child(text("Channels").font(SECTION).color(p.text))
+            .child(text(snap.channels.to_string()).font(UI_SMALL).color(p.faint))
+            .child(spacer())
+            .child(rune::icon(&ic::CHEVRON_DOWN, 14.0).color(p.faint)),
+    );
+    if snap.channels_list.is_empty() {
+        return list.child(
+            row().key("lumo-home-channels-empty").w_full().h(34.0).px(8.0).center_y().child(
+                text(t!("rune.lumo.channels.description")).font(UI_SMALL).color(p.faint),
+            ),
+        );
+    }
+    for (id, name, unread, _) in &snap.channels_list {
+        let go = Route::Channels;
+        let open = *s.route == Route::Channels && !s.settings_open();
+        let mut line = row()
+            .key(format!("lumo-home-channel-{id}").leak())
+            .role("button")
+            .w_full()
+            .h(32.0)
+            .px(8.0)
+            .gap(8.0)
+            .center_y()
+            .radius(8.0)
+            .hover(p.hover)
+            .press(p.pressed)
+            .on_press_tx(move |s: &mut App, tx: &mut Tx| {
+                s.close_settings();
+                *s.opening = None;
+                *s.route = go.clone();
+                tx.instant();
+            })
+            .child(text("#").font(UI_SMALL).color(p.faint))
+            .child(text(name.clone()).font(UI).color(if open { p.text } else { p.muted }));
+        if *unread > 0 {
+            line = line.child(spacer()).child(text(unread.to_string()).font(UI_SMALL).color(p.accent));
+        }
+        list = list.child(line);
+    }
+    list
 }
