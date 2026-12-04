@@ -533,7 +533,7 @@ pub fn desired(s: &App) -> ServerKey {
     match &*s.route {
         Route::Session { server, .. } => server.clone(),
         Route::Draft(id) => s.tabs.iter().find(|t| t.id == *id).map_or_else(|| crate::projects::home::server(s), |t| t.server.clone()),
-        Route::Home | Route::Automations | Route::Channels | Route::LumoHome | Route::Kiwi | Route::Agents | Route::Dash => crate::projects::home::server(s),
+        Route::Home | Route::Automations | Route::Channels | Route::LumoHome | Route::Kiwi | Route::Agents | Route::Dash | Route::Code | Route::Prs | Route::Usage | Route::Skills | Route::Chat => crate::projects::home::server(s),
     }
 }
 

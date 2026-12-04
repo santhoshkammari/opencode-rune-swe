@@ -37,6 +37,16 @@ pub enum Route {
     Kiwi,
     /// Lumo's Dash tasks (`docs/lumo/PLAN.md` §1.2).
     Dash,
+    /// Lumo's Code screen: worktrees, changes, diffs, commits.
+    Code,
+    /// Lumo's PRs: local pull requests and the GitHub lists.
+    Prs,
+    /// Lumo's Usage & Fuel screen.
+    Usage,
+    /// Lumo's Skills screen.
+    Skills,
+    /// Lumo's assistant chat.
+    Chat,
     /// Lumo's agent list (`docs/lumo/PLAN.md` §1.2, `src/agents_view.rs`): every agent on the
     /// board with its model and live state, and its DM beside it.
     Agents,
@@ -67,7 +77,7 @@ impl Route {
     pub fn server(&self) -> Option<&ServerKey> {
         match self {
             Route::Session { server, .. } => Some(server),
-            Route::Home | Route::Automations | Route::Channels | Route::LumoHome | Route::Kiwi | Route::Agents | Route::Dash | Route::Draft(_) => None,
+            Route::Home | Route::Automations | Route::Channels | Route::LumoHome | Route::Kiwi | Route::Agents | Route::Dash | Route::Code | Route::Prs | Route::Usage | Route::Skills | Route::Chat | Route::Draft(_) => None,
         }
     }
 }
