@@ -94,7 +94,7 @@ impl App {
         let hidden_route = match &*self.route {
             Route::Session { server, .. } => crate::servers::registry::is_hidden(self, server),
             Route::Draft(id) => self.tabs.iter().any(|t| t.is_draft() && t.id == *id && !self.tab_visible(t)),
-            Route::Home | Route::Automations | Route::Channels | Route::LumoHome | Route::Kiwi | Route::Agents | Route::Dash => false,
+            Route::Home | Route::Automations | Route::Channels | Route::LumoHome | Route::Kiwi | Route::Agents | Route::Dash | Route::Code | Route::Prs | Route::Usage | Route::Skills | Route::Chat => false,
         };
         if hidden_route {
             let next = self
@@ -568,7 +568,7 @@ impl App {
                 let root = self.root_of(id);
                 self.tabs.iter().find(|t| t.id == root && !t.is_draft() && t.server == *server).map(Tab::uid)
             }
-            Route::Home | Route::Automations | Route::Channels | Route::LumoHome | Route::Kiwi | Route::Agents | Route::Dash => None,
+            Route::Home | Route::Automations | Route::Channels | Route::LumoHome | Route::Kiwi | Route::Agents | Route::Dash | Route::Code | Route::Prs | Route::Usage | Route::Skills | Route::Chat => None,
         }
     }
 

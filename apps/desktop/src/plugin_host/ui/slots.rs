@@ -94,7 +94,7 @@ fn active_context(app: &App) -> (&str, Option<String>) {
             let dir = app.composer_directory();
             (server, (!dir.is_empty()).then_some(dir))
         }
-        Route::Home | Route::Automations | Route::Channels | Route::LumoHome | Route::Kiwi | Route::Agents | Route::Dash => {
+        Route::Home | Route::Automations | Route::Channels | Route::LumoHome | Route::Kiwi | Route::Agents | Route::Dash | Route::Code | Route::Prs | Route::Usage | Route::Skills | Route::Chat => {
             let server = crate::servers::runtime::active(app).as_str();
             let dir = app.home_selected().map(|p| p.directory.clone());
             (server, dir)

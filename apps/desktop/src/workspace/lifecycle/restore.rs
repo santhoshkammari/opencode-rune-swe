@@ -26,13 +26,13 @@ static KEPT_PLACES: Slot<places::Kept> = Slot::new();
 pub fn draft_key(route: &Route) -> Option<String> {
     match route {
         Route::Session { id, .. } | Route::Draft(id) => Some(id.clone()),
-        Route::Home | Route::Automations | Route::Channels | Route::LumoHome | Route::Kiwi | Route::Agents | Route::Dash => None,
+        Route::Home | Route::Automations | Route::Channels | Route::LumoHome | Route::Kiwi | Route::Agents | Route::Dash | Route::Code | Route::Prs | Route::Usage | Route::Skills | Route::Chat => None,
     }
 }
 
 fn to_restore_route(route: &Route) -> RestoreRoute {
     match route {
-        Route::Home | Route::Automations | Route::Channels | Route::LumoHome | Route::Kiwi | Route::Agents | Route::Dash => RestoreRoute::Home,
+        Route::Home | Route::Automations | Route::Channels | Route::LumoHome | Route::Kiwi | Route::Agents | Route::Dash | Route::Code | Route::Prs | Route::Usage | Route::Skills | Route::Chat => RestoreRoute::Home,
         Route::Draft(id) => RestoreRoute::Draft(id.clone()),
         Route::Session { server, id } => RestoreRoute::Session { server: server.clone(), id: id.clone() },
     }
