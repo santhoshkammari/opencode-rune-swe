@@ -7,7 +7,7 @@
 
 use opencode_i18n::t;
 use opencode_ui::palette::Pal;
-use rune::{El, Icon, TextStyle, Tx, col, row, spacer, text};
+use rune::{El, Icon, ScrollSpec, TextStyle, Tx, col, el, row, spacer, text};
 use rune_theme_opencode::icons as ic;
 
 use crate::lumo::Snapshot;
@@ -52,7 +52,96 @@ pub(crate) fn home(s: &App, p: &Pal) -> El {
         line = line.child(card_el(card, s, p));
     }
     page = page.child(line);
-    page.child(channels(&snap, s, p))
+
+    // The phone's sections under the tiles: Channels, then Agents (the board's people, each with
+    // the DM that opens it). One scroller, so a long board still scrolls as one page.
+    let sections = col()
+        .key("lumo-home-sections")
+        .w_full()
+        .max_w(GRID_MAX_W)
+        .min_h(0.0)
+        .gap(14.0)
+        .child(channels(&snap, s, p))
+        .child(agents(&snap, s, p))
+        .grow(1.0)
+        .shrink()
+        .min_h(0.0)
+        .scroll(ScrollSpec::default());
+    page.child(sections)
+}
+
+/// The phone's Home "Agents" section: every agent on the board, its live state, and the DM it
+/// answers in.
+fn agents(snap: &Snapshot, s: &App, p: &Pal) -> El {
+    let _ = s;
+    let mut list = col().key("lumo-home-agents").w_full().gap(1.0);
+    list = list.child(
+        row()
+            .key("lumo-home-agents-head")
+            .w_full()
+            .h(34.0)
+            .gap(8.0)
+            .center_y()
+            .child(rune::icon(&ic::BRAIN, 14.0).color(p.faint))
+            .child(text("Agents").font(SECTION).color(p.text))
+            .child(text(snap.agents.to_string()).font(UI_SMALL).color(p.faint))
+            .child(spacer())
+            .child(
+                text(format!("{} {}", snap.working, t!("rune.lumo.card.working")))
+                    .font(UI_SMALL)
+                    .color(if snap.working > 0 { p.accent } else { p.faint }),
+            ),
+    );
+    if snap.agents_list.is_empty() {
+        return list.child(
+            row()
+                .key("lumo-home-agents-empty")
+                .w_full()
+                .h(34.0)
+                .px(8.0)
+                .center_y()
+                .child(text(t!("rune.lumo.agents.empty")).font(UI_SMALL).color(p.faint)),
+        );
+    }
+    for agent in &snap.agents_list {
+        let dm = agent.dm;
+        let mut line = row()
+            .key(format!("lumo-home-agent-{}", agent.handle).leak())
+            .role("button")
+            .label(agent.display.clone())
+            .w_full()
+            .h(32.0)
+            .px(8.0)
+            .gap(8.0)
+            .center_y()
+            .radius(8.0)
+            .hover(p.hover)
+            .press(p.pressed)
+            .on_press_tx(move |s: &mut App, tx: &mut Tx| {
+                s.close_settings();
+                *s.opening = None;
+                if let Some(id) = dm {
+                    super::channels::open(id);
+                    *s.route = Route::Channels;
+                } else {
+                    *s.route = Route::Agents;
+                }
+                tx.instant();
+            })
+            .child(el().size(7.0, 7.0).radius(4.0).fill(if agent.working { p.accent } else { p.faint }))
+            .child(text(agent.display.clone()).font(UI).color(p.muted).truncate())
+            .child(
+                text(format!("@{}", agent.handle))
+                    .font(UI_SMALL)
+                    .color(p.faint)
+                    .truncate(),
+            );
+        if agent.unread > 0 {
+            line = line.child(spacer()).child(text(agent.unread.to_string()).font(UI_SMALL).color(p.accent));
+        }
+        list = list.child(line);
+    }
+    list
 }
 
 /// The page's title and the one line under it, as the phone draws above its tiles.

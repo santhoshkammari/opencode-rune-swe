@@ -13,6 +13,7 @@ use std::sync::{Mutex, Once, OnceLock};
 use std::time::{Duration, Instant};
 
 use opencode_kernel::{Feature, KernelBuilder, Slot};
+pub use opencode_lumo_board::agents::{SessionLine, SessionRow};
 use rune::TextEdit;
 use rune::Waker;
 
@@ -65,9 +66,48 @@ pub struct LumoUi {
     pub skills_selected: String,
     // Lumo chat page
     pub chat_draft: TextEdit,
+    // Agents page: the session chips, the search box, the composer, and the new-session form.
+    pub session_filter: SessionFilter,
+    pub agents_query: TextEdit,
+    pub session_draft: TextEdit,
+    pub new_session_dir: String,
+    pub new_session_prompt: TextEdit,
 }
 
 pub static LUMO_UI: Slot<LumoUi> = Slot::new();
+
+/// The Agents page's session chips, the same five the phone shows above its session list.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SessionFilter {
+    #[default]
+    All,
+    NeedsInput,
+    Working,
+    Unread,
+    Archived,
+}
+
+impl SessionFilter {
+    pub fn label(self) -> &'static str {
+        match self {
+            SessionFilter::All => "All",
+            SessionFilter::NeedsInput => "Needs you",
+            SessionFilter::Working => "Working",
+            SessionFilter::Unread => "Unread",
+            SessionFilter::Archived => "Archived",
+        }
+    }
+
+    /// The board status this chip keeps; `None` for All and Archived (Archived reads its own list).
+    pub fn status(self) -> Option<&'static str> {
+        match self {
+            SessionFilter::NeedsInput => Some("needs input"),
+            SessionFilter::Working => Some("working"),
+            SessionFilter::Unread => Some("unread"),
+            _ => None,
+        }
+    }
+}
 
 /// Registers the board server launch and the composer slot.
 pub struct LumoBoardFeature;
@@ -107,6 +147,8 @@ pub struct AgentRow {
     pub model: String,
     pub working: bool,
     pub unread: i64,
+    /// Its DM channel (`dm-<handle>`), so Home can open the conversation.
+    pub dm: Option<i64>,
 }
 
 /// What the Home grid shows. `error` is the board's own message, so a card can say why it is empty
@@ -171,6 +213,7 @@ fn read() -> Snapshot {
                 .iter()
                 .find(|c| c.dm && c.name == format!("dm-{}", m.handle))
                 .map_or(0, |c| c.unread),
+            dm: board.channels.iter().find(|c| c.dm && c.name == format!("dm-{}", m.handle)).map(|c| c.id),
         })
         .collect::<Vec<_>>();
     Snapshot {
@@ -192,11 +235,203 @@ fn read() -> Snapshot {
     }
 }
 
-/// The DM channel that belongs to `handle` (`dm-<handle>`), from the snapshot the pages read, so
-/// a view never opens `board.db` itself.
-pub fn dm_id(handle: &str) -> Option<i64> {
-    let name = format!("dm-{handle}");
-    snapshot().channels_list.iter().find(|c| c.3 && c.1 == name).map(|c| c.0)
+
+/// Drop the cached board and session snapshots so the next frame reads the write just made.
+pub fn refresh() {
+    if let Some(cell) = CACHE.get() {
+        *cell.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+    if let Some(cell) = SESSIONS.get() {
+        let mut guard = cell.lock().unwrap_or_else(|e| e.into_inner());
+        guard.at = None;
+    }
+    forget_transcript();
+}
+
+/// The session lists the Agents page draws: active, archived, and the server's own error.
+#[derive(Default)]
+struct Sessions {
+    rows: Vec<SessionRow>,
+    archived: Vec<SessionRow>,
+    error: Option<String>,
+    at: Option<Instant>,
+    loading: bool,
+}
+
+static SESSIONS: OnceLock<Mutex<Sessions>> = OnceLock::new();
+const SESSIONS_TTL: Duration = Duration::from_secs(3);
+
+/// Every OpenCode session, active and archived, refreshed on a background thread so a frame never
+/// waits on the server.
+pub fn sessions() -> (Vec<SessionRow>, Vec<SessionRow>, Option<String>) {
+    let cell = SESSIONS.get_or_init(|| Mutex::new(Sessions::default()));
+    let (rows, archived, error, stale) = {
+        let mut guard = cell.lock().unwrap_or_else(|e| e.into_inner());
+        let stale = guard.at.is_none_or(|t| t.elapsed() >= SESSIONS_TTL);
+        if stale {
+            guard.loading = true;
+        }
+        (guard.rows.clone(), guard.archived.clone(), guard.error.clone(), stale)
+    };
+    if stale {
+        std::thread::spawn(move || {
+            let rows = opencode_lumo_board::agents::session_rows(false);
+            let archived = opencode_lumo_board::agents::session_rows(true);
+            let mut guard = cell.lock().unwrap_or_else(|e| e.into_inner());
+            guard.loading = false;
+            guard.at = Some(Instant::now());
+            match (rows, archived) {
+                (Ok(rows), Ok(archived)) => {
+                    guard.rows = rows;
+                    guard.archived = archived;
+                    guard.error = None;
+                }
+                (active, old) => guard.error = Some(active.err().or_else(|| old.err()).unwrap_or_default()),
+            }
+        });
+    }
+    (rows, archived, error)
+}
+
+/// One session's transcript, cached for two seconds; the same background read as `sessions`.
+#[derive(Default)]
+struct Transcript {
+    id: String,
+    lines: Vec<SessionLine>,
+    working: bool,
+    error: Option<String>,
+    at: Option<Instant>,
+    loading: bool,
+}
+
+static TRANSCRIPT: OnceLock<Mutex<Transcript>> = OnceLock::new();
+const TRANSCRIPT_TTL: Duration = Duration::from_secs(2);
+
+pub fn transcript_of(id: &str) -> (Vec<SessionLine>, bool, Option<String>) {
+    let cell = TRANSCRIPT.get_or_init(|| Mutex::new(Transcript::default()));
+    let (lines, working, error, stale) = {
+        let mut guard = cell.lock().unwrap_or_else(|e| e.into_inner());
+        if guard.id != id {
+            *guard = Transcript { id: id.to_string(), ..Transcript::default() };
+        }
+        let stale = guard.at.is_none_or(|t| t.elapsed() >= TRANSCRIPT_TTL);
+        if stale {
+            guard.loading = true;
+        }
+        (guard.lines.clone(), guard.working, guard.error.clone(), stale)
+    };
+    if stale {
+        let id = id.to_string();
+        std::thread::spawn(move || {
+            let fresh = opencode_lumo_board::agents::session_transcript(&id);
+            let mut guard = cell.lock().unwrap_or_else(|e| e.into_inner());
+            guard.loading = false;
+            guard.at = Some(Instant::now());
+            match fresh {
+                Ok((lines, working)) => {
+                    guard.lines = lines;
+                    guard.working = working;
+                    guard.error = None;
+                }
+                Err(e) => guard.error = Some(e),
+            }
+        });
+    }
+    (lines, working, error)
+}
+
+pub fn forget_transcript() {
+    if let Some(cell) = TRANSCRIPT.get() {
+        *cell.lock().unwrap_or_else(|e| e.into_inner()) = Transcript::default();
+    }
+}
+
+/// Send a prompt to a session off the UI thread, then let the next frame read the reply.
+pub fn session_prompt(id: String, text: String) {
+    if text.trim().is_empty() {
+        return;
+    }
+    forget_transcript();
+    std::thread::spawn(move || {
+        if let Err(e) = opencode_lumo_board::agents::session_prompt(&id, &text) {
+            eprintln!("lumo-board: prompt: {e}");
+        }
+        forget_transcript();
+    });
+}
+
+pub fn session_stop(id: String) {
+    std::thread::spawn(move || {
+        if let Err(e) = opencode_lumo_board::agents::session_stop(&id) {
+            eprintln!("lumo-board: stop: {e}");
+        }
+        forget_transcript();
+    });
+}
+
+pub fn session_read(id: String) {
+    std::thread::spawn(move || {
+        if let Err(e) = opencode_lumo_board::agents::session_read(&id) {
+            eprintln!("lumo-board: read: {e}");
+        }
+        refresh();
+    });
+}
+
+pub fn session_unread(id: String) {
+    std::thread::spawn(move || {
+        if let Err(e) = opencode_lumo_board::agents::session_unread(&id) {
+            eprintln!("lumo-board: unread: {e}");
+        }
+        refresh();
+    });
+}
+
+pub fn session_archive(id: String, on: bool) {
+    std::thread::spawn(move || {
+        if let Err(e) = opencode_lumo_board::agents::session_archive(&id, on) {
+            eprintln!("lumo-board: archive: {e}");
+        }
+        refresh();
+    });
+}
+
+/// The session a start just created; the page opens it on its next frame.
+static PENDING_OPEN: Mutex<Option<String>> = Mutex::new(None);
+
+pub fn take_pending_open() -> Option<String> {
+    PENDING_OPEN.lock().unwrap_or_else(|e| e.into_inner()).take()
+}
+
+/// Start a session in `directory` and its first prompt, the phone's New Session sheet.
+pub fn start_session(directory: String, prompt: String) {
+    std::thread::spawn(move || match opencode_lumo_board::agents::start_session(&directory) {
+        Ok(row) => {
+            if !prompt.trim().is_empty() {
+                if let Err(e) = opencode_lumo_board::agents::session_prompt(&row.id, &prompt) {
+                    eprintln!("lumo-board: first prompt: {e}");
+                }
+            }
+            refresh();
+            *PENDING_OPEN.lock().unwrap_or_else(|e| e.into_inner()) = Some(row.id);
+        }
+        Err(e) => eprintln!("lumo-board: start session: {e}"),
+    });
+}
+
+/// Mark the open session read once its turn is done, as the phone does while its screen is up.
+pub fn mark_seen(id: &str, working: bool) {
+    static SEEN: Mutex<Option<String>> = Mutex::new(None);
+    let mut guard = SEEN.lock().unwrap_or_else(|e| e.into_inner());
+    if working {
+        *guard = None;
+        return;
+    }
+    if guard.as_deref() != Some(id) {
+        *guard = Some(id.to_string());
+        drop(guard);
+        session_read(id.to_string());
+    }
 }
 
 /// Tasks for the Dash page, cached for a second so a frame never re-reads the CSV.

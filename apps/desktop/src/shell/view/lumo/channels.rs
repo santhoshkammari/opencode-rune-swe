@@ -61,6 +61,11 @@ pub(crate) fn channels(s: &crate::App, p: &Pal) -> El {
     page.child(right)
 }
 
+/// Open one channel's transcript, as Home's Agents section does for a DM.
+pub(crate) fn open(id: i64) {
+    *SELECTED.lock().unwrap_or_else(|e| e.into_inner()) = Some(id);
+}
+
 fn selected(list: &[(i64, String, i64, bool)]) -> i64 {
     let mut guard = SELECTED.lock().unwrap_or_else(|e| e.into_inner());
     let valid = guard.is_some_and(|id| list.iter().any(|c| c.0 == id));
