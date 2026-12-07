@@ -108,14 +108,25 @@ pub(crate) fn code(s: &crate::App, p: &opencode_ui::palette::Pal) -> El {
         )
         .child(scroll(p, "lumo-code-changes", change_rows));
 
-    // ---- right: diff, stage/unstage, commit, pull/push ----------------------------------
+    // ---- right: diff or the commit log, stage/unstage, commit, pull/push ----------------
     let path = selected.as_ref().map(|c| c.path.clone()).unwrap_or_default();
+    let mode = {
+        let m = s.kernel.slots.get(&LUMO_UI).code_mode.clone();
+        if m == "commits" { "commits" } else { "diff" }
+    };
     let head = row()
         .w_full()
         .center_y()
         .gap(8.0)
-        .child(text(if path.is_empty() { "Diff".to_string() } else { path.clone() }).font(TITLE).color(p.text).truncate())
+        .child(
+            text(if mode == "commits" { "Commits".to_string() } else if path.is_empty() { "Diff".to_string() } else { path.clone() })
+                .font(TITLE)
+                .color(p.text)
+                .truncate(),
+        )
         .child(spacer())
+        .child(mode_chip(p, "Diff", mode == "diff"))
+        .child(mode_chip(p, "Commits", mode == "commits"))
         .child(text(repo_name).font(META).color(p.faint).truncate());
 
     let tree_str = tree.to_string_lossy().to_string();
@@ -180,8 +191,16 @@ pub(crate) fn code(s: &crate::App, p: &opencode_ui::palette::Pal) -> El {
             .build(k),
     );
 
-    let mut diff = col().key("lumo-code-diff").w_full().gap(0.0);
-    if path.is_empty() {
+    let mut diff = col().key("lumo-code-body").w_full().gap(0.0);
+    if mode == "commits" {
+        let commits = opencode_lumo_board::git::log(&tree, 40).unwrap_or_default();
+        if commits.is_empty() {
+            diff = diff.child(text("No commits yet.").font(UI_SMALL).color(p.faint));
+        }
+        for commit in &commits {
+            diff = diff.child(commit_row(p, commit));
+        }
+    } else if path.is_empty() {
         diff = diff.child(text("Select a changed file.").font(UI_SMALL).color(p.faint));
     } else if patch.trim().is_empty() {
         diff = diff.child(text("No diff for this file.").font(UI_SMALL).color(p.faint));
@@ -260,6 +279,43 @@ fn name_of(path: &Path) -> String {
         return "No repo".to_string();
     }
     path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| path.to_string_lossy().to_string())
+}
+
+/// A right-pane tab: the diff, or the commit log.
+fn mode_chip(p: &Pal, label: &'static str, on: bool) -> El {
+    let key = if label == "Commits" { "commits" } else { "diff" };
+    text(label)
+        .font(META)
+        .color(if on { p.text } else { p.faint })
+        .px(6.0)
+        .py(2.0)
+        .radius(6.0)
+        .fill(if on { p.row_active } else { p.layer1 })
+        .hover(p.hover)
+        .press(p.pressed)
+        .on_press_tx(move |s: &mut crate::App, tx: &mut Tx| {
+            s.kernel.slots.get_mut(&LUMO_UI).code_mode = key.to_string();
+            tx.instant();
+        })
+}
+
+/// One commit: its subject, then the short sha, author and how long ago.
+fn commit_row(p: &Pal, commit: &opencode_lumo_board::git::Commit) -> El {
+    let sha: String = commit.sha.chars().take(8).collect();
+    col()
+        .key(format!("lumo-commit-{sha}").leak())
+        .w_full()
+        .gap(2.0)
+        .py(6.0)
+        .child(text(commit.subject.clone()).font(TITLE).color(p.text).truncate())
+        .child(
+            row()
+                .gap(8.0)
+                .child(text(sha).font(CODE).color(p.faint))
+                .child(text(commit.author.clone()).font(META).color(p.faint).truncate())
+                .child(spacer())
+                .child(text(commit.when.clone()).font(META).color(p.faint)),
+        )
 }
 
 fn section(p: &Pal, label: &'static str) -> El {

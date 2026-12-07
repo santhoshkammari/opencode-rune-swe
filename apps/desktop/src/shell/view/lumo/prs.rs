@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use opencode_ui::palette::{Pal, kit};
 use rune::{El, ScrollFade, ScrollSpec, TextStyle, Tx, col, row, spacer, text};
-use rune_kit::{Button, ButtonVariant, ControlSize};
+use rune_kit::{Button, ButtonVariant, ControlSize, TextInput};
 
 use opencode_lumo_board::prs::{LocalPr, Status};
 use opencode_lumo_board::remote::{Remote, Sync};
@@ -83,7 +83,7 @@ pub(crate) fn prs(s: &crate::App, p: &opencode_ui::palette::Pal) -> El {
         .gap(12.0)
         .child(header(p, &repo, list.len(), open))
         .child(repo_picker(p, &repos, &repo))
-        .child(main_row(p, &repo, &list, current.as_ref(), error.as_deref()));
+        .child(main_row(s, p, &repo, &list, current.as_ref(), error.as_deref()));
 
     // Only a repo with a GitHub remote gets the remote half; `gh` itself may still be missing,
     // which lands in `sync.error` and leaves the local half untouched.
@@ -95,6 +95,31 @@ pub(crate) fn prs(s: &crate::App, p: &opencode_ui::palette::Pal) -> El {
 }
 
 fn header(p: &Pal, repo: &str, total: usize, open: usize) -> El {
+    let k = kit(p);
+    let target = repo.to_string();
+    let new = Button::new("New")
+        .variant(ButtonVariant::Ghost)
+        .control_size(ControlSize::Small)
+        .help("Create a local pull request")
+        .on_press_tx(move |s: &mut App, tx: &mut Tx| {
+            let branches = opencode_lumo_board::git::branches(Path::new(&target)).unwrap_or_default();
+            let ui = s.kernel.slots.get_mut(&LUMO_UI);
+            if ui.prs_new_source.is_empty() {
+                ui.prs_new_source = branches.first().cloned().unwrap_or_default();
+            }
+            if ui.prs_new_target.is_empty() {
+                ui.prs_new_target = branches
+                    .iter()
+                    .find(|b| matches!(b.as_str(), "main" | "master" | "dev"))
+                    .cloned()
+                    .or_else(|| branches.get(1).cloned())
+                    .unwrap_or_default();
+            }
+            ui.prs_new = true;
+            clear_error();
+            tx.instant();
+        })
+        .build(k);
     row()
         .w_full()
         .center_y()
@@ -103,6 +128,125 @@ fn header(p: &Pal, repo: &str, total: usize, open: usize) -> El {
         .child(text(repo_name(repo)).font(META).color(p.faint).truncate())
         .child(spacer())
         .child(text(format!("{open} open · {total} local")).font(META).color(p.faint))
+        .child(new)
+}
+
+/// The phone's "New pull request" sheet, as the right pane: a source branch, a target branch, and
+/// a title. Creates the local PR the Merge / Close controls then act on.
+fn new_pr(s: &App, p: &Pal, repo: &str, _list: &[LocalPr]) -> El {
+    let k = kit(p);
+    let ui = s.kernel.slots.get(&LUMO_UI);
+    let branches = opencode_lumo_board::git::branches(Path::new(repo)).unwrap_or_default();
+    let source = if branches.iter().any(|b| b == &ui.prs_new_source) { ui.prs_new_source.clone() } else { branches.first().cloned().unwrap_or_default() };
+    let target = if branches.iter().any(|b| b == &ui.prs_new_target) && ui.prs_new_target != source {
+        ui.prs_new_target.clone()
+    } else {
+        branches
+            .iter()
+            .find(|b| matches!(b.as_str(), "main" | "master" | "dev") && **b != source)
+            .cloned()
+            .or_else(|| branches.iter().find(|b| **b != source).cloned())
+            .unwrap_or_default()
+    };
+
+    let mut sources = row().w_full().gap(4.0).scroll_x();
+    for b in &branches {
+        sources = sources.child(branch_chip(p, b, b == &source, true));
+    }
+    let mut targets = row().w_full().gap(4.0).scroll_x();
+    for b in branches.iter().filter(|b| **b != source) {
+        targets = targets.child(branch_chip(p, b, b == &target, false));
+    }
+
+    let title_field = TextInput::new(&ui.prs_new_title)
+        .placeholder("Title")
+        .label("Pull request title")
+        .spellcheck(false)
+        .width(None)
+        .height(34.0)
+        .plain()
+        .on_edit(|s: &mut App| &mut s.kernel.slots.get_mut(&LUMO_UI).prs_new_title)
+        .build(k);
+
+    let can = !source.is_empty() && !target.is_empty() && source != target && !ui.prs_new_title.text.trim().is_empty();
+    let create_repo = repo.to_string();
+    let (create_source, create_target) = (source.clone(), target.clone());
+    let create = Button::new("Create")
+        .variant(ButtonVariant::Contrast)
+        .control_size(ControlSize::Small)
+        .disabled(!can)
+        .on_press_tx(move |s: &mut App, tx: &mut Tx| {
+            let title = s.kernel.slots.get(&LUMO_UI).prs_new_title.text.trim().to_string();
+            match opencode_lumo_board::prs::create(Path::new(&create_repo), &create_source, &create_target, &title) {
+                Ok(pr) => {
+                    let ui = s.kernel.slots.get_mut(&LUMO_UI);
+                    ui.prs_new = false;
+                    ui.prs_selected = Some(pr.id);
+                    ui.prs_new_title = rune::TextEdit::default();
+                    clear_error();
+                    clear_diff();
+                }
+                Err(e) => set_error(e),
+            }
+            tx.instant();
+        })
+        .build(k);
+    let cancel = Button::new("Cancel")
+        .variant(ButtonVariant::Ghost)
+        .control_size(ControlSize::Small)
+        .on_press_tx(|s: &mut App, tx: &mut Tx| {
+            s.kernel.slots.get_mut(&LUMO_UI).prs_new = false;
+            tx.instant();
+        })
+        .build(k);
+
+    col()
+        .key("lumo-prs-new")
+        .grow(1.0)
+        .shrink()
+        .min_w(0.0)
+        .h_full()
+        .min_h(0.0)
+        .gap(8.0)
+        .child(
+            row()
+                .w_full()
+                .center_y()
+                .gap(8.0)
+                .child(text("New pull request").role("heading").level(1).font(UI_MED).color(p.text))
+                .child(spacer())
+                .child(cancel)
+                .child(create),
+        )
+        .child(text("From").font(META).color(p.faint))
+        .child(sources)
+        .child(text("Into").font(META).color(p.faint))
+        .child(targets)
+        .child(text("Title").font(META).color(p.faint))
+        .child(title_field)
+        .child(text(format!("{source} → {target}")).font(META).color(if source == target { p.danger } else { p.faint }).truncate())
+}
+
+fn branch_chip(p: &Pal, branch: &str, on: bool, source: bool) -> El {
+    let b = branch.to_string();
+    text(branch.to_string())
+        .font(META)
+        .color(if on { p.text } else { p.muted })
+        .px(8.0)
+        .py(3.0)
+        .radius(6.0)
+        .fill(if on { p.row_active } else { p.layer1 })
+        .hover(p.hover)
+        .press(p.pressed)
+        .on_press_tx(move |s: &mut App, tx: &mut Tx| {
+            let ui = s.kernel.slots.get_mut(&LUMO_UI);
+            if source {
+                ui.prs_new_source = b.clone();
+            } else {
+                ui.prs_new_target = b.clone();
+            }
+            tx.instant();
+        })
 }
 
 fn repo_picker(p: &Pal, repos: &[String], active: &str) -> El {
@@ -131,7 +275,7 @@ fn repo_picker(p: &Pal, repos: &[String], active: &str) -> El {
     bar
 }
 
-fn main_row(p: &Pal, repo: &str, list: &[LocalPr], current: Option<&LocalPr>, error: Option<&str>) -> El {
+fn main_row(s: &App, p: &Pal, repo: &str, list: &[LocalPr], current: Option<&LocalPr>, error: Option<&str>) -> El {
     let mut side = col()
         .key("lumo-prs-list")
         .w(LIST_W)
@@ -149,17 +293,22 @@ fn main_row(p: &Pal, repo: &str, list: &[LocalPr], current: Option<&LocalPr>, er
         side = side.child(pr_row(p, pr, current.is_some_and(|cur| cur.id == pr.id)));
     }
 
-    let detail = match current {
-        Some(pr) => detail_pane(p, repo, pr, error),
-        None => col()
-            .key("lumo-prs-detail")
-            .grow(1.0)
-            .shrink()
-            .min_w(0.0)
-            .h_full()
-            .min_h(0.0)
-            .center()
-            .child(text("Select a pull request to see its diff.").font(UI_SMALL).color(p.faint)),
+    let creating = s.kernel.slots.get(&LUMO_UI).prs_new;
+    let detail = if creating {
+        new_pr(s, p, repo, list)
+    } else {
+        match current {
+            Some(pr) => detail_pane(p, repo, pr, error),
+            None => col()
+                .key("lumo-prs-detail")
+                .grow(1.0)
+                .shrink()
+                .min_w(0.0)
+                .h_full()
+                .min_h(0.0)
+                .center()
+                .child(text("Select a pull request to see its diff.").font(UI_SMALL).color(p.faint)),
+        }
     };
 
     row().w_full().grow(1.0).shrink().min_h(0.0).gap(12.0).child(side).child(detail)

@@ -57,9 +57,16 @@ pub struct LumoUi {
     pub code_tree: String,
     pub code_path: String,
     pub code_message: TextEdit,
+    /// What the right pane shows: "diff" (the default) or "commits".
+    pub code_mode: String,
     // PRs page
     pub prs_repo: String,
     pub prs_selected: Option<u32>,
+    /// The new-pull-request form: open, its branches, and its title.
+    pub prs_new: bool,
+    pub prs_new_source: String,
+    pub prs_new_target: String,
+    pub prs_new_title: TextEdit,
     // Usage page
     pub usage_hours: i64,
     // Skills page
@@ -268,10 +275,12 @@ pub fn sessions() -> (Vec<SessionRow>, Vec<SessionRow>, Option<String>) {
     let (rows, archived, error, stale) = {
         let mut guard = cell.lock().unwrap_or_else(|e| e.into_inner());
         let stale = guard.at.is_none_or(|t| t.elapsed() >= SESSIONS_TTL);
-        if stale {
+        // One read in flight at a time: a slow or unreachable server must not spawn a thread per frame.
+        let tick = stale && !guard.loading;
+        if tick {
             guard.loading = true;
         }
-        (guard.rows.clone(), guard.archived.clone(), guard.error.clone(), stale)
+        (guard.rows.clone(), guard.archived.clone(), guard.error.clone(), tick)
     };
     if stale {
         std::thread::spawn(move || {
@@ -315,10 +324,11 @@ pub fn transcript_of(id: &str) -> (Vec<SessionLine>, bool, Option<String>) {
             *guard = Transcript { id: id.to_string(), ..Transcript::default() };
         }
         let stale = guard.at.is_none_or(|t| t.elapsed() >= TRANSCRIPT_TTL);
-        if stale {
+        let tick = stale && !guard.loading;
+        if tick {
             guard.loading = true;
         }
-        (guard.lines.clone(), guard.working, guard.error.clone(), stale)
+        (guard.lines.clone(), guard.working, guard.error.clone(), tick)
     };
     if stale {
         let id = id.to_string();
