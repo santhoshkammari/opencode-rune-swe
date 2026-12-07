@@ -18,12 +18,39 @@ use rune::Waker;
 
 use crate::App;
 
+/// The task archived just now, so Dash can offer the phone's Undo for a few seconds. `at` is
+/// read at draw time; no timer wakes the app, so it clears on the next frame after the window.
+#[derive(Clone)]
+pub struct DashUndo {
+    pub id: u32,
+    pub title: String,
+    pub at: Instant,
+}
+
 /// The board composer's draft, per window.
 #[derive(Default)]
 pub struct LumoUi {
     pub draft: TextEdit,
     pub dash_draft: TextEdit,
     pub dash_archive: bool,
+    // Dash filters: empty means all. The tag is a single stored tag, empty for all tags.
+    pub dash_group: String,
+    pub dash_kind: String,
+    pub dash_tag: String,
+    pub dash_query: TextEdit,
+    // Dash quick capture: office|personal and today|quick|anytime, empty falls back to the phone's
+    // defaults (personal, anytime); `idea` adds the idea tag.
+    pub dash_add_group: String,
+    pub dash_add_kind: String,
+    pub dash_idea: bool,
+    // The task opened for editing, and its drafts. Selecting another task refills them.
+    pub dash_selected: Option<u32>,
+    pub dash_title: TextEdit,
+    pub dash_body: TextEdit,
+    pub dash_detail_group: String,
+    pub dash_detail_kind: String,
+    pub dash_detail_tags: TextEdit,
+    pub dash_undo: Option<DashUndo>,
     // Code page
     pub code_repo: String,
     pub code_tree: String,
@@ -174,18 +201,29 @@ pub fn dm_id(handle: &str) -> Option<i64> {
 
 /// Tasks for the Dash page, cached for a second so a frame never re-reads the CSV.
 pub fn dash_rows(archive: bool) -> Vec<opencode_lumo_board::dash::TaskRow> {
-    use std::sync::{Mutex, OnceLock};
-    static CACHE: OnceLock<Mutex<Option<(bool, std::time::Instant, Vec<opencode_lumo_board::dash::TaskRow>)>>> = OnceLock::new();
-    let cell = CACHE.get_or_init(|| Mutex::new(None));
+    let cell = DASH_CACHE.get_or_init(|| Mutex::new(None));
     let mut guard = cell.lock().unwrap_or_else(|e| e.into_inner());
     if let Some((a, at, rows)) = guard.as_ref() {
-        if *a == archive && at.elapsed() < std::time::Duration::from_millis(1000) {
+        if *a == archive && at.elapsed() < Duration::from_millis(1000) {
             return rows.clone();
         }
     }
     let rows = opencode_lumo_board::dash::list_rows(archive);
-    *guard = Some((archive, std::time::Instant::now(), rows.clone()));
+    *guard = Some((archive, Instant::now(), rows.clone()));
     rows
+}
+
+static DASH_CACHE: OnceLock<Mutex<Option<(bool, Instant, Vec<opencode_lumo_board::dash::TaskRow>)>>> = OnceLock::new();
+
+/// Forget both caches after Dash writes, so the next frame shows the new task, the archive move,
+/// and the Home card's new count instead of last second's file.
+pub fn dash_changed() {
+    if let Some(cell) = DASH_CACHE.get() {
+        *cell.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+    if let Some(cell) = CACHE.get() {
+        *cell.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
 }
 
 /// Post as the human, then wake whoever the message addresses — the desktop's own composer does

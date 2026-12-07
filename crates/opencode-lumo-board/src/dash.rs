@@ -157,26 +157,115 @@ pub struct TaskRow {
     pub kind: String,
     pub tags: String,
     pub state: String,
+    pub updated: String,
     pub comments: Vec<(String, String)>,
+}
+
+impl TaskRow {
+    /// The comma-separated tags split and trimmed, still in their stored order.
+    pub fn tag_list(&self) -> Vec<String> {
+        self.tags.split(',').map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect()
+    }
+}
+
+fn task_row(t: Issue) -> TaskRow {
+    TaskRow {
+        id: t.id,
+        group: t.group,
+        title: t.title,
+        body: t.body,
+        kind: t.kind,
+        tags: t.tags,
+        state: t.state,
+        updated: t.updated,
+        comments: t.comments.iter().map(|c| (c["author"].as_str().unwrap_or("").to_string(), c["body"].as_str().unwrap_or("").to_string())).collect(),
+    }
 }
 
 /// Open or archived tasks, oldest id first.
 pub fn list_rows(archive: bool) -> Vec<TaskRow> {
-    load()
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|t| (t.state == "closed") == archive)
-        .map(|t| TaskRow {
-            id: t.id,
-            group: t.group,
-            title: t.title,
-            body: t.body,
-            kind: t.kind,
-            tags: t.tags,
-            state: t.state,
-            comments: t.comments.iter().map(|c| (c["author"].as_str().unwrap_or("").to_string(), c["body"].as_str().unwrap_or("").to_string())).collect(),
-        })
-        .collect()
+    load().unwrap_or_default().into_iter().filter(|t| (t.state == "closed") == archive).map(task_row).collect()
+}
+
+/// One task by id, open or archived.
+pub fn find_row(id: u32) -> Option<TaskRow> {
+    load().ok()?.into_iter().find(|t| t.id == id).map(task_row)
+}
+
+/// Validate the three columns the phone and the CLI constrain, so the desktop cannot write a
+/// row they would reject.
+fn check(group: &str, kind: &str) -> Result<(), String> {
+    if !matches!(group, "office" | "personal") {
+        return Err("group is office|personal".into());
+    }
+    if !matches!(kind, "quick" | "today" | "anytime") {
+        return Err("kind is quick|today|anytime".into());
+    }
+    Ok(())
+}
+
+/// Save a task's edit from the desktop: the same columns `POST /api/tasks/{id}` writes.
+pub fn edit_task(id: u32, title: &str, body: &str, group: &str, kind: &str, tags: &str) -> Result<(), String> {
+    if title.trim().is_empty() {
+        return Err("title is required".into());
+    }
+    check(group, kind)?;
+    let mut rows = load()?;
+    let i = rows.iter().position(|t| t.id == id).ok_or("no such task")?;
+    let (_, updated) = now();
+    {
+        let t = &mut rows[i];
+        t.title = title.trim().to_string();
+        t.body = body.to_string();
+        t.group = group.to_string();
+        t.kind = kind.to_string();
+        t.tags = tags.trim().to_string();
+        t.updated = updated;
+    }
+    save(&rows)
+}
+
+/// Move one open task between today / quick / anytime, the phone's swipe-left action.
+pub fn set_kind(id: u32, kind: &str) -> Result<(), String> {
+    if !matches!(kind, "quick" | "today" | "anytime") {
+        return Err("kind is quick|today|anytime".into());
+    }
+    let mut rows = load()?;
+    let i = rows.iter().position(|t| t.id == id).ok_or("no such task")?;
+    let (_, updated) = now();
+    rows[i].kind = kind.to_string();
+    rows[i].updated = updated;
+    save(&rows)
+}
+
+/// Case- and accent-insensitive match on every word of the query, as the phone's
+/// `Slackish.matches` does for its Dash search.
+pub fn matches(query: &str, fields: &[&str]) -> bool {
+    let words: Vec<String> = query.split_whitespace().map(fold).collect();
+    if words.is_empty() {
+        return true;
+    }
+    let hay = fold(&fields.join(" "));
+    words.iter().all(|w| hay.contains(w.as_str()))
+}
+
+/// Lowercase and strip the common Latin accents so `cafe` finds `café`.
+fn fold(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        let base = match c {
+            'á' | 'à' | 'â' | 'ä' | 'ã' | 'å' | 'Á' | 'À' | 'Â' | 'Ä' | 'Ã' | 'Å' => 'a',
+            'é' | 'è' | 'ê' | 'ë' | 'É' | 'È' | 'Ê' | 'Ë' => 'e',
+            'í' | 'ì' | 'î' | 'ï' | 'Í' | 'Ì' | 'Î' | 'Ï' => 'i',
+            'ó' | 'ò' | 'ô' | 'ö' | 'õ' | 'Ó' | 'Ò' | 'Ô' | 'Ö' | 'Õ' => 'o',
+            'ú' | 'ù' | 'û' | 'ü' | 'Ú' | 'Ù' | 'Û' | 'Ü' => 'u',
+            'ñ' | 'Ñ' => 'n',
+            'ç' | 'Ç' => 'c',
+            other => other,
+        };
+        out.extend(base.to_lowercase());
+    }
+    out
 }
 
 /// Add a task from the desktop: the same validation as `POST /api/tasks`.
